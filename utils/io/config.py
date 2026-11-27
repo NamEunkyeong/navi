@@ -78,10 +78,9 @@ def load_config() -> dict:
             },
         },
         "year_options": [int(y) for y in _env_list("NAVI_YEAR_OPTIONS", ["2026"])],
-        "step_order": _env_list(
-            "NAVI_STEP_ORDER",
-            ["MC", "RP", "SL_VOL", "SL_MIX", "SL_DEMO", "AU_COMM", "EC_NMR", "EC_FX", "SL_NEW", "OTH_COMM", "OTH_ETU"],
-        ),
+        # 선택 사항: walk step은 분기별 vnb-walk.parquet에서 자동 추출한다.
+        # 값을 주면 순서 힌트로만 쓰고, parquet에 없는 step은 무시된다.
+        "step_order": _env_list("NAVI_STEP_ORDER", []),
         "economics": {
             "plan_fx": _env_float("NAVI_PLAN_FX", 1450.0),
             "curr_fx": _env_float("NAVI_CURR_FX", 1488.0),

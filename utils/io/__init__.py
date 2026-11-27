@@ -11,6 +11,7 @@ utils/io/ — 설정(.env) 로드 및 데이터 로드.
     loader.py             — 메인 로더(load_all_data) — 위 모듈들을 조합
     generic_table.py       — Prophet 제네릭 테이블(.fac) 로더
     filtered_walk.py        — 필터 반영 VNB Walk 동적 생성
+    walk_steps.py            — vnb-walk.parquet에서 분기별 Walk step 자동 추출
 
 기존 코드 호환성
 ────────────────
@@ -32,6 +33,7 @@ from .vnb import get_vnb_cq
 from .loader import _paths_mtime, load_all_data
 from .generic_table import load_generic_table
 from .filtered_walk import build_filtered_walk
+from .walk_steps import build_step_order, detect_walk_steps
 
 __all__ = [
     "load_config",
@@ -47,4 +49,6 @@ __all__ = [
     "load_all_data",
     "load_generic_table",
     "build_filtered_walk",
+    "build_step_order",
+    "detect_walk_steps",
 ]

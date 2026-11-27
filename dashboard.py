@@ -35,6 +35,7 @@ from utils.io import (
     _paths_mtime,
     build_filtered_walk,
     build_paths,
+    build_step_order,
     get_vnb_cq,
     load_all_data,
     load_config,
@@ -92,20 +93,9 @@ PLAN_FX_RATE = cfg["economics"]["plan_fx"]
 
 OTHER_LIMIT = cfg["analysis_settings"]["term_others_limit"]
 
-_WALK_STEPS = cfg.get("step_order", [])
-
-PQ_PREFIX = [
-    "PQ",
-    "PQ_TVOG",
-    "PQ_ETU",
-    "PQ_COMM",
-]
-
-STEP_ORDER = (
-    PQ_PREFIX
-    + _WALK_STEPS
-    + ["CQ_TVOG", "CQ"]
-)
+# Walk step 순서 힌트 (선택). 실제 STEP_ORDER는 데이터 로드 후
+# 해당 분기 vnb-walk.parquet에서 자동 추출한다 (아래 4번 섹션).
+_STEP_ORDER_HINT = cfg.get("step_order", [])
 
 DEFAULT_YEAR, DEFAULT_QUARTER = parse_current_quarter(cfg)
 
@@ -336,6 +326,12 @@ NOTES_FILE = paths["notes_file"]
     quarter,
     paths,
     _mtime=_paths_mtime(paths),
+)
+
+# 이번 분기 vnb-walk.parquet에 실제로 있는 walk step만 순서대로 사용
+STEP_ORDER = build_step_order(
+    df_vnb_res_raw,
+    _STEP_ORDER_HINT,
 )
 
 

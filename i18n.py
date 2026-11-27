@@ -66,7 +66,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "previous_period": "Previous",
         "clear_cache": "🔄 캐시 초기화",
         "clear_cache_help": (
-            "parquet 파일 변경 또는 .env(NAVI_STEP_ORDER 등) 수정 후 "
+            "parquet 파일 변경 또는 .env 수정 후 "
             "새로 로드할 때 사용하세요."
         ),
 
@@ -250,7 +250,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "clear_cache": "🔄 Clear Cache",
         "clear_cache_help": (
             "Reload the dashboard after changing parquet files "
-            "or configuration settings such as NAVI_STEP_ORDER."
+            "or .env settings."
         ),
 
         # ── Tabs ──────────────────────────────────────────────
