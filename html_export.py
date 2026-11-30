@@ -744,10 +744,11 @@ class HtmlReport:
             top: 0;
             z-index: 2;
             padding: 10px 12px;
-            color: #ffffff;
+            color: #1e3442;
+            font-weight: 600;
             text-align: center;
-            background: #003652;
-            border: 1px solid #1b5772;
+            background: #e8f1f6;
+            border: 1px solid #d3e1e9;
         }}
 
         .report-table tbody th {{

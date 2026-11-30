@@ -59,7 +59,6 @@ def _apply_common_layout(
             font=dict(
                 size=15,
                 color=PRIMARY[0],
-                family="Arial",
             ),
         ),
         height=height,
@@ -67,7 +66,6 @@ def _apply_common_layout(
         plot_bgcolor=C_WHITE,
         font=dict(
             color=PRIMARY[0],
-            family="Arial",
         ),
         margin=dict(
             t=60,

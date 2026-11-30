@@ -31,6 +31,33 @@ from utils.processor import load_fa_spread
 from utils.util import safe_fillna
 
 
+@st.cache_data(show_spinner=False, max_entries=32)
+def _load_fac_table(file_path: str, mtime: float):
+    """FAC 파일 전체를 읽는다 (경로·수정시간 기준 캐시)."""
+    return load_generic_table(file_path)
+
+
+def load_fac(
+    file_path: str,
+    column_name: str,
+):
+    """FAC 파일에서 지정 금리 열을 % 단위 배열로 반환한다. 없으면 None."""
+    path = Path(file_path)
+
+    if not path.exists():
+        return None
+
+    try:
+        dataframe = _load_fac_table(str(path), path.stat().st_mtime)
+    except Exception:
+        return None
+
+    if column_name not in dataframe.columns:
+        return None
+
+    return dataframe[column_name].astype(float).values * 100
+
+
 def render(ctx) -> None:
     """Economic 탭을 렌더링한다."""
     # ── 언어 및 HTML Export ───────────────────────────────────
@@ -39,7 +66,6 @@ def render(ctx) -> None:
     html_report = ctx.html_report
 
     # ── Context ───────────────────────────────────────────────
-    cfg = ctx.cfg
     paths = ctx.paths
     quarter = ctx.quarter
 
@@ -84,36 +110,6 @@ def render(ctx) -> None:
 
         period_text = str(quarter)
 
-        def load_fac(
-            file_path: str,
-            column_name: str,
-        ):
-            """FAC 파일에서 지정 금리 열을 로드한다."""
-            path = Path(file_path)
-
-            if not path.exists():
-                return None
-
-            try:
-                dataframe = load_generic_table(
-                    file_path
-                )
-
-                if column_name in dataframe.columns:
-                    return (
-                        dataframe[
-                            column_name
-                        ]
-                        .astype(float)
-                        .values
-                        * 100
-                    )
-
-            except Exception:
-                return None
-
-            return None
-
         current_rates = load_fac(
             paths["fac_curr"],
             scenario_column,
@@ -128,12 +124,7 @@ def render(ctx) -> None:
 
         if previous_rates is not None:
             previous_quarter_label = (
-                cfg[
-                    "target_info"
-                ].get(
-                    "previous_q",
-                    "",
-                )
+                f"{ctx.prev_year} {ctx.prev_quarter}"
             )
 
             previous_trace_name = (

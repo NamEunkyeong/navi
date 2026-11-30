@@ -24,10 +24,10 @@ from textwrap import dedent
 import pandas as pd
 import streamlit as st
 
+from tabs._walk import render_walk_section
 from utils.auto_analysis import generate_summary_draft
 from utils.charts import (
     compute_step_impacts,
-    create_waterfall_chart,
 )
 from utils.charts_extra import (
     channel_contribution_bar,
@@ -41,7 +41,6 @@ from utils.note import render_note_section
 from utils.processor import calc_ticket_size_v2
 from utils.tables import (
     get_summary_table,
-    render_step_detail_table,
 )
 from utils.util import safe_fillna
 
@@ -364,7 +363,6 @@ def render(ctx) -> None:
 
     display_currency = ctx.display_currency
     step_order = ctx.STEP_ORDER
-    fx_unit_suffix = ctx.fx_unit_suffix
     unit_label = ctx.unit_label
 
     show_kpi = ctx.show_kpi
@@ -450,51 +448,12 @@ def render(ctx) -> None:
         t("company_total_vnb_walk")
     )
 
-    total_walk_title = t(
-        "total_vnb_movement"
-    )
-
-    fig_total_walk = create_waterfall_chart(
+    render_walk_section(
+        ctx,
         df_vnb_res_conv,
-        total_walk_title,
-        step_order,
-        display_currency,
-        fx_unit_suffix,
-        ct_pq_anp=ct_pq_anp,
-        ct_cq_anp=ct_cq_anp,
-        language=language,
-    )
-
-    st.plotly_chart(
-        fig_total_walk,
-        width="stretch",
-        key="summary_total_waterfall",
-    )
-
-    html_report.add_plotly(
-        t("company_total_vnb_walk"),
-        fig_total_walk,
-        description=unit_label,
-    )
-
-    step_detail = render_step_detail_table(
-        df_vnb_res_conv,
-        step_order,
-        display_currency,
-        ct_pq_anp=ct_pq_anp,
-        ct_cq_anp=ct_cq_anp,
-        t=t,
-    )
-
-    html_report.add_dataframe(
-        (
-            "VNB Walk Step Detail"
-            if language == "English"
-            else "VNB Walk Step 상세"
-        ),
-        step_detail,
-        description=unit_label,
-        index=True,
+        chart_title=t("total_vnb_movement"),
+        chart_key="summary_total_waterfall",
+        report_title=t("company_total_vnb_walk"),
     )
 
     # ════════════════════════════════════════════════════════════

@@ -58,6 +58,15 @@ C_BEIGE      = SUPPORT[8]   # var(--N8) #F5F2ED
 C_WHITE      = "#FFFFFF"
 
 
+# ── 표 하이라이트 · Commission 차트 (진한 남색 대신 연한 톤) ────────
+HIGHLIGHT_BG     = "#EAF4F9"     # 하이라이트 행 배경 (아주 연한 블루)
+HIGHLIGHT_ACCENT = PRIMARY[5]    # 하이라이트 행 왼쪽 강조선
+
+COMMISSION_PLAN_COLOR = "#D3E6F0"   # Plan
+COMMISSION_PQ_COLOR   = SUPPORT[6]  # 전분기
+COMMISSION_CQ_COLOR   = PRIMARY[4]  # 당분기
+
+
 def hex_to_rgba(hex_color: str, alpha: float = 1.0) -> str:
     """#RRGGBB → rgba(r,g,b,alpha)"""
     h = hex_color.lstrip("#")

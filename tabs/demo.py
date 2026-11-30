@@ -19,8 +19,8 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from tabs._walk import render_walk_section
 from utils.auto_analysis import generate_demo_draft
-from utils.charts import create_waterfall_chart
 from utils.charts_extra import (
     age_compare_bar,
     defer_compare_bar,
@@ -39,7 +39,6 @@ from utils.processor import (
 )
 from utils.tables import (
     highlight_top_abs_diff,
-    render_step_detail_table,
 )
 from utils.util import (
     format_value,
@@ -64,14 +63,10 @@ def render(ctx) -> None:
     fx_rate = ctx.fx_rate
     display_currency = ctx.display_currency
 
-    step_order = ctx.STEP_ORDER
-    fx_unit_suffix = ctx.fx_unit_suffix
     unit_label = ctx.unit_label
 
     show_charts = ctx.show_charts
 
-    ct_pq_anp = ctx.CT_PQ_ANP
-    ct_cq_anp = ctx.CT_CQ_ANP
 
     th_center = ctx.TH_CENTER
     notes_file = ctx.NOTES_FILE
@@ -193,47 +188,11 @@ def render(ctx) -> None:
         scope=scope_title,
     )
 
-    fig_demo_waterfall = create_waterfall_chart(
+    render_walk_section(
+        ctx,
         vnb_dm,
-        waterfall_title,
-        step_order,
-        display_currency,
-        fx_unit_suffix,
-        ct_pq_anp=ct_pq_anp,
-        ct_cq_anp=ct_cq_anp,
-        language=language,
-    )
-
-    st.plotly_chart(
-        fig_demo_waterfall,
-        width="stretch",
-        key="dm_waterfall",
-    )
-
-    html_report.add_plotly(
-        waterfall_title,
-        fig_demo_waterfall,
-        description=unit_label,
-    )
-
-    step_detail = render_step_detail_table(
-        vnb_dm,
-        step_order,
-        display_currency,
-        ct_pq_anp=ct_pq_anp,
-        ct_cq_anp=ct_cq_anp,
-        t=t,
-    )
-
-    html_report.add_dataframe(
-        (
-            "VNB Walk Step Detail"
-            if language == "English"
-            else "VNB Walk Step 상세"
-        ),
-        step_detail,
-        description=unit_label,
-        index=True,
+        chart_title=waterfall_title,
+        chart_key="dm_waterfall",
     )
 
     st.divider()

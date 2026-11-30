@@ -9,8 +9,24 @@ MPF: PREM_PERIOD(납기), AGE(가입나이), DEFER_Y(거치기간), ANP
 VNB: PRODUCT_GROUP1(필터), PRODUCT_GROUP2(Summary 추가), CURRENCY(Summary 추가)
      PRODUCT(Sales Mix 포트폴리오), PRODUCT_ITEM(Demo Detailed Mix)
 """
-import pandas as pd
+import os
 from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+
+# ── 파일 읽기 캐시 ────────────────────────────────────────────────
+# 엑셀은 읽기가 느리므로 (경로, 수정시간) 기준으로 캐시한다.
+# 파일을 덮어쓰면 수정시간이 바뀌어 자동으로 다시 읽는다.
+@st.cache_data(show_spinner=False, max_entries=64)
+def _read_excel_sheets(path: str, mtime: float) -> dict[str, pd.DataFrame]:
+    return pd.read_excel(path, sheet_name=None, engine="openpyxl")
+
+
+def read_excel_cached(path: str | Path) -> dict[str, pd.DataFrame]:
+    """엑셀의 모든 시트를 {시트명: DataFrame}으로 반환 (수정시간 기준 캐시)."""
+    return _read_excel_sheets(str(path), os.path.getmtime(path))
 
 
 # ── 공통 필터 ─────────────────────────────────────────────────────
@@ -262,7 +278,7 @@ def load_actual_expense(fpath: str, channel: str = "Company Total") -> dict:
     if not p.exists():
         return {}
     try:
-        df = pd.read_excel(p, engine="openpyxl")
+        df = next(iter(read_excel_cached(p).values()))
         df.columns = [c.strip() for c in df.columns]
         # channel 필터
         ch_key = channel if channel in df["CHANNEL"].values else "Company Total"
@@ -363,10 +379,10 @@ def load_fa_spread(fpath: str) -> pd.DataFrame:
     if not p.exists():
         return pd.DataFrame(columns=["PRODUCT", "SPREAD"])
     try:
-        wb  = pd.ExcelFile(fpath, engine="openpyxl")
-        if "Summary" not in wb.sheet_names:
+        sheets = read_excel_cached(p)
+        if "Summary" not in sheets:
             return pd.DataFrame(columns=["PRODUCT", "SPREAD"])
-        df = wb.parse("Summary")
+        df = sheets["Summary"]
         # SPREAD 영역: PRODUCT, SPREAD 컬럼 추출
         if "PRODUCT" in df.columns and "SPREAD" in df.columns:
             return df[["PRODUCT", "SPREAD"]].dropna(subset=["PRODUCT"]).reset_index(drop=True)

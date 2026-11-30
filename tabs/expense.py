@@ -176,6 +176,10 @@ def render(ctx) -> None:
                         "Actual / Model",
                     ],
                     cmap=cmap_custom,
+                    # gmap은 이미 0~1(0.5=Model과 동일)로 정규화돼 있으므로
+                    # 범위를 고정해야 다시 min/max로 늘어나지 않는다.
+                    vmin=0,
+                    vmax=1,
                     gmap=get_normalized_gmap(
                         df_exp_display[
                             "Actual / Model"

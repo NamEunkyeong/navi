@@ -1,0 +1,11 @@
+[theme]
+# 기본 빨간 강조색 대신 대시보드 블루 계열을 사용 (탭 밑줄, 라디오, 버튼 등)
+base = "light"
+primaryColor = "#3185A9"
+backgroundColor = "#F6F8FA"
+secondaryBackgroundColor = "#EEF3F6"
+textColor = "#1E3442"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false

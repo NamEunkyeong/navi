@@ -64,6 +64,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "period": "Period",
         "current_period": "Current",
         "previous_period": "Previous",
+        "no_quarter_data": (
+            "{base_dir} 아래에서 분석할 분기 데이터를 찾지 못했습니다. "
+            "YYYY/MM/outputs/ 폴더에 vnb-walk 파일이 있는지 확인하세요."
+        ),
         "clear_cache": "🔄 캐시 초기화",
         "clear_cache_help": (
             "parquet 파일 변경 또는 .env 수정 후 "
@@ -247,6 +251,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "period": "Period",
         "current_period": "Current",
         "previous_period": "Previous",
+        "no_quarter_data": (
+            "No quarter data found under {base_dir}. "
+            "Check that YYYY/MM/outputs/ contains the vnb-walk file."
+        ),
         "clear_cache": "🔄 Clear Cache",
         "clear_cache_help": (
             "Reload the dashboard after changing parquet files "

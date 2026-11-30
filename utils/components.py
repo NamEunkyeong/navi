@@ -133,6 +133,15 @@ def render_kpi_cards(
             )
 
 
+def _delta_class(value: float) -> str:
+    """증감 값에 맞는 KPI delta 색 클래스."""
+    if value > 0:
+        return "positive"
+    if value < 0:
+        return "negative"
+    return "neutral"
+
+
 def build_summary_kpis(
     comp_table: pd.DataFrame,
     pg_table: pd.DataFrame,
@@ -218,15 +227,7 @@ def build_summary_kpis(
                 f"{_fmt_kpi(anp_difference, 'diff_amount', symbol)} "
                 f"{versus_previous}"
             ),
-            "delta_color": (
-                "positive"
-                if anp_difference > 0
-                else (
-                    "negative"
-                    if anp_difference < 0
-                    else "neutral"
-                )
-            ),
+            "delta_color": _delta_class(anp_difference),
         },
         {
             "label": current_vnb_label,
@@ -239,15 +240,7 @@ def build_summary_kpis(
                 f"{_fmt_kpi(vnb_difference, 'diff_amount', symbol)} "
                 f"{versus_previous}"
             ),
-            "delta_color": (
-                "positive"
-                if vnb_difference > 0
-                else (
-                    "negative"
-                    if vnb_difference < 0
-                    else "neutral"
-                )
-            ),
+            "delta_color": _delta_class(vnb_difference),
         },
         {
             "label": margin_label,
@@ -260,15 +253,7 @@ def build_summary_kpis(
                 f"{_fmt_kpi(margin_difference, 'diff_percent', symbol)} "
                 f"{versus_previous}"
             ),
-            "delta_color": (
-                "positive"
-                if margin_difference > 0
-                else (
-                    "negative"
-                    if margin_difference < 0
-                    else "neutral"
-                )
-            ),
+            "delta_color": _delta_class(margin_difference),
         },
     ]
 

@@ -12,6 +12,7 @@ utils/io/ — 설정(.env) 로드 및 데이터 로드.
     generic_table.py       — Prophet 제네릭 테이블(.fac) 로더
     filtered_walk.py        — 필터 반영 VNB Walk 동적 생성
     walk_steps.py            — vnb-walk.parquet에서 분기별 Walk step 자동 추출
+    periods.py               — 데이터 폴더에서 분기 목록/분기별 환율 자동 탐색
 
 기존 코드 호환성
 ────────────────
@@ -22,7 +23,6 @@ utils/io/ — 설정(.env) 로드 및 데이터 로드.
 """
 from .config import (
     load_config,
-    parse_current_quarter,
     build_paths,
     quarter_to_month,
     quarter_end_date,
@@ -34,10 +34,10 @@ from .loader import _paths_mtime, load_all_data
 from .generic_table import load_generic_table
 from .filtered_walk import build_filtered_walk
 from .walk_steps import build_step_order, detect_walk_steps
+from .periods import available_quarters, default_quarter, quarter_fx
 
 __all__ = [
     "load_config",
-    "parse_current_quarter",
     "build_paths",
     "quarter_to_month",
     "quarter_end_date",
@@ -51,4 +51,7 @@ __all__ = [
     "build_filtered_walk",
     "build_step_order",
     "detect_walk_steps",
+    "available_quarters",
+    "default_quarter",
+    "quarter_fx",
 ]

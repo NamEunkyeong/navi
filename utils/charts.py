@@ -25,14 +25,14 @@ import plotly.graph_objects as go
 from styles.theme import PRIMARY, THIRD, SUPPORT, C_WHITE
 
 
-_COLOR_INC = THIRD[6]
-_COLOR_INC_LINE = THIRD[6]
-_COLOR_DEC = PRIMARY[8]
-_COLOR_DEC_LINE = PRIMARY[8]
-_COLOR_TOTAL = PRIMARY[0]
+_COLOR_INC = THIRD[4]
+_COLOR_INC_LINE = THIRD[4]
+_COLOR_DEC = PRIMARY[5]
+_COLOR_DEC_LINE = PRIMARY[5]
+_COLOR_TOTAL = PRIMARY[1]
 _COLOR_CONN = SUPPORT[6]
-_COLOR_GRID = SUPPORT[8]
-_COLOR_TEXT = PRIMARY[0]
+_COLOR_GRID = "#EEF1F4"
+_COLOR_TEXT = "#1E3442"
 
 _MILLION = 1_000_000
 
@@ -425,9 +425,8 @@ def create_waterfall_chart(
         title=dict(
             text=title,
             font=dict(
-                size=18,
+                size=16,
                 color=_COLOR_TEXT,
-                family="Arial Black",
             ),
         ),
         height=520,
@@ -435,7 +434,6 @@ def create_waterfall_chart(
         plot_bgcolor=C_WHITE,
         font=dict(
             color=_COLOR_TEXT,
-            family="Arial",
         ),
         hoverlabel=dict(
             bgcolor=C_WHITE,

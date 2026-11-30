@@ -18,9 +18,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from styles.theme import (
-    C_DEEP_BLUE,
-    C_LIGHT_BLUE,
-    SUPPORT,
+    COMMISSION_CQ_COLOR,
+    COMMISSION_PLAN_COLOR,
+    COMMISSION_PQ_COLOR,
 )
 from utils.auto_analysis import generate_commission_draft
 from utils.note import render_note_section
@@ -268,7 +268,7 @@ def render(ctx) -> None:
                         x=df_comm_chart[group_column],
                         y=df_comm_chart["PLAN(%)"],
                         name="Plan",
-                        marker_color=C_LIGHT_BLUE,
+                        marker_color=COMMISSION_PLAN_COLOR,
                         hovertemplate=(
                             "<b>%{x}</b><br>"
                             "Plan: %{y:.2f}%"
@@ -289,7 +289,7 @@ def render(ctx) -> None:
                         x=df_comm_chart[group_column],
                         y=df_comm_chart["PQ(%)"],
                         name=previous_label,
-                        marker_color=SUPPORT[5],
+                        marker_color=COMMISSION_PQ_COLOR,
                         hovertemplate=(
                             "<b>%{x}</b><br>"
                             f"{previous_label}: %{{y:.2f}}%"
@@ -310,7 +310,7 @@ def render(ctx) -> None:
                         x=df_comm_chart[group_column],
                         y=df_comm_chart["CQ(%)"],
                         name=current_label,
-                        marker_color=C_DEEP_BLUE,
+                        marker_color=COMMISSION_CQ_COLOR,
                         hovertemplate=(
                             "<b>%{x}</b><br>"
                             f"{current_label}: %{{y:.2f}}%"
@@ -344,11 +344,6 @@ def render(ctx) -> None:
                     else "수수료율 (%)"
                 ),
                 yaxis_ticksuffix="%",
-                paper_bgcolor="white",
-                plot_bgcolor="white",
-                font=dict(
-                    color=C_DEEP_BLUE,
-                ),
                 legend=dict(
                     orientation="h",
                     yanchor="bottom",

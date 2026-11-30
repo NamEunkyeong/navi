@@ -2,7 +2,7 @@
 utils/io/mpf.py — MPF(trad/isp/var parquet) 로더.
 
 mapping 없이 parquet 자체 컬럼을 사용하며, PRODUCT_GROUP1이 없는 경우
-vnb.parquet 매핑으로 자동 보완한다.
+VNB의 상품→상품군 매핑으로 자동 보완한다.
 """
 from __future__ import annotations
 
@@ -20,35 +20,34 @@ from .config import _DEFAULT_MPF_FILES
 _MPF_FILES = _DEFAULT_MPF_FILES
 
 
-def _enrich_mpf_product_group(df_mpf: pd.DataFrame, vnb_path: str) -> pd.DataFrame:
-    """MPF에 PRODUCT_GROUP1이 없을 때 vnb.parquet 매핑으로 자동 보완."""
-    if "PRODUCT_GROUP1" in df_mpf.columns or df_mpf.empty:
-        return df_mpf
-    try:
-        vnb = pd.read_parquet(vnb_path, columns=["PRODUCT", "PRODUCT_GROUP1"])
-        pg_map = vnb.drop_duplicates("PRODUCT").set_index("PRODUCT")["PRODUCT_GROUP1"].to_dict()
-    except Exception:
+_GROUP_PREFIX_GUESS = {
+    "WL_": "Whole Life", "CI_": "CI", "ANNUITY_": "Annuity",
+    "ENDOW_": "Endowment", "TERM_": "Term", "UL_": "UL",
+}
+
+
+def _guess_group(base_name) -> str:
+    for prefix, group in _GROUP_PREFIX_GUESS.items():
+        if str(base_name).startswith(prefix):
+            return group
+    return "Other"
+
+
+def _enrich_mpf_product_group(df_mpf: pd.DataFrame, pg_map: dict) -> pd.DataFrame:
+    """MPF에 PRODUCT_GROUP1이 없을 때 VNB의 PRODUCT→PRODUCT_GROUP1 매핑으로 보완."""
+    if "PRODUCT_GROUP1" in df_mpf.columns or df_mpf.empty or not pg_map:
         return df_mpf
     prod_col = next(
         (c for c in ["PRODUCT", "PROD_NAME_MP", "PROD_NAME_BASE"] if c in df_mpf.columns),
         None,
     )
-    if not prod_col or not pg_map:
+    if not prod_col:
         return df_mpf
     df_mpf = df_mpf.copy()
     df_mpf["PRODUCT_GROUP1"] = df_mpf[prod_col].map(pg_map)
-    if df_mpf["PRODUCT_GROUP1"].isna().any() and "PROD_NAME_BASE" in df_mpf.columns:
-        _prefix = {
-            "WL_": "Whole Life", "CI_": "CI", "ANNUITY_": "Annuity",
-            "ENDOW_": "Endowment", "TERM_": "Term", "UL_": "UL",
-        }
-        def _guess(b):
-            for p, g in _prefix.items():
-                if str(b).startswith(p):
-                    return g
-            return "Other"
-        mask = df_mpf["PRODUCT_GROUP1"].isna()
-        df_mpf.loc[mask, "PRODUCT_GROUP1"] = df_mpf.loc[mask, "PROD_NAME_BASE"].map(_guess)
+    missing = df_mpf["PRODUCT_GROUP1"].isna()
+    if missing.any() and "PROD_NAME_BASE" in df_mpf.columns:
+        df_mpf.loc[missing, "PRODUCT_GROUP1"] = df_mpf.loc[missing, "PROD_NAME_BASE"].map(_guess_group)
     return df_mpf
 
 
@@ -59,7 +58,11 @@ def _load_one_mpf(fpath: str) -> pd.DataFrame | None:
         return None
 
 
-def _load_mpf_dir(directory: str, vnb_path: str = "", mpf_files: list[str] | None = None) -> pd.DataFrame:
+def _load_mpf_dir(
+    directory: str,
+    mpf_files: list[str] | None = None,
+    product_groups: dict | None = None,
+) -> pd.DataFrame:
     folder = Path(directory)
     if not folder.exists():
         st.warning(f"MPF 폴더 없음: {directory}")
@@ -79,7 +82,5 @@ def _load_mpf_dir(directory: str, vnb_path: str = "", mpf_files: list[str] | Non
     if not parts:
         return pd.DataFrame()
     combined = pd.concat(parts, ignore_index=True)
-    # PRODUCT_GROUP1 없으면 vnb.parquet 매핑으로 보완
-    if "PRODUCT_GROUP1" not in combined.columns and vnb_path:
-        combined = _enrich_mpf_product_group(combined, vnb_path)
-    return combined
+    # PRODUCT_GROUP1 없으면 VNB 매핑으로 보완
+    return _enrich_mpf_product_group(combined, product_groups or {})

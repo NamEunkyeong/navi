@@ -16,11 +16,14 @@ VNB Walk Analysis 메인 대시보드 (Pro Edition).
     tabs/economic.py      ── Economic 탭
     tabs/commission.py    ── Commission 탭
     tabs/expense.py       ── Expense 탭
+
+분기 목록·기본 분기·분기별 환율·Walk step은 모두 데이터 폴더에서 자동으로
+찾는다(utils/io/periods.py, utils/io/walk_steps.py). 새 분기 폴더를 넣으면
+따로 설정하지 않아도 바로 선택할 수 있다.
 """
 
 from types import SimpleNamespace
 
-import pandas as pd
 import streamlit as st
 
 # ── 다국어 및 HTML Export ─────────────────────────────────────
@@ -28,20 +31,20 @@ from html_export import HtmlReport
 from i18n import get_translator
 
 # ── 내부 모듈 ─────────────────────────────────────────────────
-from styles.theme import C_DEEP_BLUE
+import styles.plotly_theme  # noqa: F401  (Plotly 기본 템플릿 등록)
 from styles.utils import local_css
 
 from utils.io import (
     _paths_mtime,
+    available_quarters,
     build_filtered_walk,
     build_paths,
     build_step_order,
-    get_vnb_cq,
+    default_quarter,
     load_all_data,
     load_config,
-    parse_current_quarter,
     prev_quarter,
-    quarter_end_date,
+    quarter_fx,
 )
 from utils.util import convert_currency, format_value
 from utils.components import render_top_header, render_footer
@@ -54,7 +57,7 @@ from tabs import commission as tab_commission
 from tabs import expense as tab_expense
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=256)
 def _cached_filtered_walk(
     _df_prev_full,
     _df_curr_full,
@@ -66,8 +69,13 @@ def _cached_filtered_walk(
     fx_rate,
     display_currency,
     product="All",
+    data_key="",
 ):
-    """필터된 walk를 캐시해서 필터 변경 시 전체 재계산을 방지한다."""
+    """필터된 walk를 캐시해서 필터 변경 시 전체 재계산을 방지한다.
+
+    DataFrame 인자는 해시하지 않으므로(_ 접두사) 파일이 바뀌었을 때 캐시가
+    갱신되도록 data_key(입력 파일 수정 시간)를 키에 포함한다.
+    """
     return build_filtered_walk(
         _df_prev_full,
         _df_curr_full,
@@ -83,26 +91,14 @@ def _cached_filtered_walk(
 
 
 # ════════════════════════════════════════════════════════════════
-# 1. 설정 로드
+# 1. 설정 로드 · 페이지 설정
 # ════════════════════════════════════════════════════════════════
 cfg = load_config()
 
-CURR_FX_RATE = cfg["economics"]["curr_fx"]
-PREV_FX_RATE = cfg["economics"]["prev_fx"]
 PLAN_FX_RATE = cfg["economics"]["plan_fx"]
-
 OTHER_LIMIT = cfg["analysis_settings"]["term_others_limit"]
-
-# Walk step 순서 힌트 (선택). 실제 STEP_ORDER는 데이터 로드 후
-# 해당 분기 vnb-walk.parquet에서 자동 추출한다 (아래 4번 섹션).
 _STEP_ORDER_HINT = cfg.get("step_order", [])
 
-DEFAULT_YEAR, DEFAULT_QUARTER = parse_current_quarter(cfg)
-
-
-# ════════════════════════════════════════════════════════════════
-# 2. 페이지 설정
-# ════════════════════════════════════════════════════════════════
 st.set_page_config(
     layout="wide",
     page_title="VNB Walk Analysis",
@@ -113,64 +109,14 @@ st.set_page_config(
 local_css("styles/style.css")
 
 
-# 사이드바 버튼 색상
-st.markdown(
-    """
-    <style>
-    section[data-testid="stSidebar"] button[kind="secondary"],
-    section[data-testid="stSidebar"] div.stButton button {
-        background-color: #003652 !important;
-        background: #003652 !important;
-        color: #CBF1FF !important;
-        border: 1px solid rgba(200, 230, 255, 0.4) !important;
-        box-shadow: none !important;
-    }
-
-    section[data-testid="stSidebar"] button[kind="secondary"]:hover,
-    section[data-testid="stSidebar"] div.stButton button:hover {
-        background-color: #154865 !important;
-        background: #154865 !important;
-        color: #ffffff !important;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-
-# 접이식 섹션 제목 스타일
-st.markdown(
-    f"""
-    <style>
-    div[data-testid="stExpander"] summary {{
-        font-size: 1.15rem !important;
-    }}
-
-    div[data-testid="stExpander"] summary p {{
-        font-size: 1.15rem !important;
-        font-weight: 700 !important;
-        color: {C_DEEP_BLUE} !important;
-    }}
-
-    .streamlit-expanderHeader {{
-        font-size: 1.15rem !important;
-        font-weight: 700 !important;
-        color: {C_DEEP_BLUE} !important;
-    }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-
 # ════════════════════════════════════════════════════════════════
-# 3. Global Setting
+# 2. 사이드바 — Global Setting
 # ════════════════════════════════════════════════════════════════
 with st.sidebar:
     st.markdown(
         """
         <div class="sidebar-logo">
-            <h2>📊 VNB Analytics</h2>
+            <h2>VNB Analytics</h2>
             <p>Value of New Business Walk</p>
         </div>
         """,
@@ -184,6 +130,7 @@ with st.sidebar:
     display_currency = st.radio(
         "Display Currency",
         ["KRW", "USD"],
+        horizontal=True,
         help=(
             "전체 데이터를 선택한 통화로 환산하여 표시합니다. "
             "All monetary values are displayed in the selected currency."
@@ -203,43 +150,36 @@ with st.sidebar:
 
     t = get_translator(language)
 
+    # ── 기간: 데이터 폴더에 있는 분기만 선택지로 보여준다 ─────────
     st.header(t("time_selection"))
 
-    _year_options = cfg.get(
-        "year_options",
-        [DEFAULT_YEAR],
-    )
+    _quarters = available_quarters(cfg)
+    if not _quarters:
+        st.error(t("no_quarter_data", base_dir=cfg["paths"]["base_dir"]))
+        st.stop()
 
-    _year_idx = (
-        _year_options.index(DEFAULT_YEAR)
-        if DEFAULT_YEAR in _year_options
-        else len(_year_options) - 1
-    )
-
-    _qtr_options = [
-        "Q1",
-        "Q2",
-        "Q3",
-        "Q4",
-    ]
-
-    _qtr_idx = (
-        _qtr_options.index(DEFAULT_QUARTER)
-        if DEFAULT_QUARTER in _qtr_options
-        else 0
-    )
+    _default_year, _default_q = default_quarter(cfg, _quarters)
+    _year_options = sorted({y for y, _ in _quarters})
 
     year = st.selectbox(
         t("year"),
         _year_options,
-        index=_year_idx,
+        index=_year_options.index(_default_year),
     )
 
+    _qtr_options = [q for y, q in _quarters if y == year]
     quarter = st.selectbox(
         t("quarter"),
         _qtr_options,
-        index=_qtr_idx,
+        index=(
+            _qtr_options.index(_default_q)
+            if _default_q in _qtr_options
+            else len(_qtr_options) - 1
+        ),
     )
+
+    py, pq = prev_quarter(year, quarter)
+    CURR_FX_RATE, PREV_FX_RATE = quarter_fx(cfg, year, quarter)
 
     st.header(t("fx_rate"))
 
@@ -251,33 +191,18 @@ with st.sidebar:
         format="%.1f",
     )
 
-    # Display Options는 제거한다.
-    # 기존 KPI와 보조 차트는 항상 표시한다.
+    # Display Options는 제거했다 — KPI와 보조 차트는 항상 표시한다.
     show_kpi = True
     show_charts = True
 
-    py, pq = prev_quarter(
-        year,
-        quarter,
-    )
-
     st.markdown(
         f"""
-        <div style="
-            margin-top: 2rem;
-            padding: 12px;
-            background: rgba(255, 255, 255, 0.06);
-            border-radius: 8px;
-            font-size: 11px;
-            color: rgba(255, 255, 255, 0.7);
-        ">
-            <strong style="color: #CBF1FF;">
-                {t("period")}
-            </strong>
-            <br>
-            {t("current_period")}: {year} {quarter}
-            <br>
-            {t("previous_period")}: {py} {pq}
+        <div class="sidebar-period">
+            <strong>{t("period")}</strong>
+            <span>{t("current_period")}: {year} {quarter}
+                · ₩{CURR_FX_RATE:,.1f}/$</span>
+            <span>{t("previous_period")}: {py} {pq}
+                · ₩{PREV_FX_RATE:,.1f}/$</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -295,20 +220,10 @@ with st.sidebar:
 
 
 # ════════════════════════════════════════════════════════════════
-# 4. 경로 계산 및 데이터 로드
+# 3. 경로 계산 및 데이터 로드
 # ════════════════════════════════════════════════════════════════
-paths = build_paths(
-    cfg,
-    year,
-    quarter,
-)
-
-_actual_expense_path = paths.get(
-    "actual_expense",
-    "",
-)
-
-NOTES_FILE = paths["notes_file"]
+paths = build_paths(cfg, year, quarter)
+_data_key = _paths_mtime(paths)
 
 (
     df_mpf_prev_raw,
@@ -321,199 +236,60 @@ NOTES_FILE = paths["notes_file"]
     df_comm_curr_raw,
     df_comm_prev_raw,
     df_exp_curr_raw,
-) = load_all_data(
-    year,
-    quarter,
-    paths,
-    _mtime=_paths_mtime(paths),
-)
+) = load_all_data(year, quarter, paths, _mtime=_data_key)
 
 # 이번 분기 vnb-walk.parquet에 실제로 있는 walk step만 순서대로 사용
-STEP_ORDER = build_step_order(
-    df_vnb_res_raw,
-    _STEP_ORDER_HINT,
-)
+STEP_ORDER = build_step_order(df_vnb_res_raw, _STEP_ORDER_HINT)
 
 
 # ════════════════════════════════════════════════════════════════
-# 5. 통화 변환
+# 4. 통화 변환
 # ════════════════════════════════════════════════════════════════
-_curr_end = quarter_end_date(
-    year,
-    quarter,
-)
-
-_cq_df = get_vnb_cq(
-    df_vnb_curr_full_raw,
-    _curr_end,
-)
-
-_cq_vnb = (
-    float(_cq_df["VNB"].sum())
-    if not _cq_df.empty
-    else 0.0
-)
-
-_cq_anp = (
-    float(_cq_df["ANP"].sum())
-    if not _cq_df.empty
-    else 0.0
-)
-
-_cq_row = pd.DataFrame([
-    {
-        "STEP": "CQ",
-        "VNB": _cq_vnb,
-        "ANP": _cq_anp,
-    }
-])
-
-df_vnb_res_raw = pd.concat(
-    [
-        df_vnb_res_raw,
-        _cq_row,
-    ],
-    ignore_index=True,
-)
-
-df_vnb_res_conv = convert_currency(
-    df_vnb_res_raw,
-    display_currency,
-    fx_rate,
-)
-
-_CT_PQ_ANP = float(
-    df_vnb_res_conv.loc[
-        df_vnb_res_conv["STEP"] == "PQ",
-        "ANP",
-    ].sum()
-)
-
-_CT_CQ_ANP = (
-    float(
-        df_vnb_res_conv.loc[
-            df_vnb_res_conv["STEP"] == "CQ",
-            "ANP",
-        ].sum()
-    )
-    if "CQ" in df_vnb_res_conv["STEP"].values
-    else 0.0
-)
-
-df_vnb_curr_conv = convert_currency(
-    df_vnb_curr_raw,
-    display_currency,
-    fx_rate,
-)
-
-df_vnb_prev_conv = convert_currency(
-    df_vnb_prev_raw,
-    display_currency,
-    fx_rate,
-)
-
-df_mpf_prev_conv = convert_currency(
-    df_mpf_prev_raw,
-    display_currency,
-    fx_rate,
-    is_mpf=True,
-    fx_krw=PREV_FX_RATE,
-)
-
-df_mpf_curr_conv = convert_currency(
-    df_mpf_curr_raw,
-    display_currency,
-    fx_rate,
-    is_mpf=True,
-    fx_krw=CURR_FX_RATE,
-)
+def _to_display(df, **kwargs):
+    return convert_currency(df, display_currency, fx_rate, **kwargs)
 
 
-fx_unit_suffix = (
-    "$"
-    if display_currency == "USD"
-    else "₩"
-)
+df_vnb_res_conv = _to_display(df_vnb_res_raw)
+df_vnb_curr_conv = _to_display(df_vnb_curr_raw)
+df_vnb_prev_conv = _to_display(df_vnb_prev_raw)
+df_mpf_prev_conv = _to_display(df_mpf_prev_raw, is_mpf=True, fx_krw=PREV_FX_RATE)
+df_mpf_curr_conv = _to_display(df_mpf_curr_raw, is_mpf=True, fx_krw=CURR_FX_RATE)
 
-unit_label = t(
-    "unit_millions",
-    symbol=fx_unit_suffix,
-)
+_walk_anp = df_vnb_res_conv.groupby("STEP")["ANP"].sum()
+_CT_PQ_ANP = float(_walk_anp.get("PQ", 0.0))
+_CT_CQ_ANP = float(_walk_anp.get("CQ", 0.0))
 
+fx_unit_suffix = "$" if display_currency == "USD" else "₩"
+unit_label = t("unit_millions", symbol=fx_unit_suffix)
 period_label = f"{year} {quarter}"
 
 
-pg_opts = (
-    ["Company Total"]
-    + sorted(
-        df_vnb_curr_raw[
-            "PRODUCT_GROUP1"
-        ].dropna().unique().tolist()
+def _options_with_total(column: str) -> list:
+    return ["Company Total"] + sorted(
+        df_vnb_curr_raw[column].dropna().unique().tolist()
     )
-)
-
-ch_opts = (
-    ["Company Total"]
-    + sorted(
-        df_vnb_curr_raw[
-            "CHANNEL"
-        ].dropna().unique().tolist()
-    )
-)
 
 
-# Summary MultiIndex 형식
-_TH_CENTER = [
-    {
-        "selector": "th",
-        "props": [
-            ("text-align", "center"),
-        ],
-    }
-]
+pg_opts = _options_with_total("PRODUCT_GROUP1")
+ch_opts = _options_with_total("CHANNEL")
 
+# Summary MultiIndex 표 형식
+_TH_CENTER = [{"selector": "th", "props": [("text-align", "center")]}]
+
+_FMT_BY_METRIC = {
+    "PREV": {"ANP": "amount", "VNB": "amount", "VNB%": "percent"},
+    "CURR": {"ANP": "amount", "VNB": "amount", "VNB%": "percent"},
+    "DIFF": {"ANP": "diff_amount", "VNB": "diff_amount", "VNB%": "diff_percent"},
+}
 SUMMARY_FMT = {
-    ("PREV", "ANP"): lambda x: format_value(
-        x,
-        "amount",
-    ),
-    ("PREV", "VNB"): lambda x: format_value(
-        x,
-        "amount",
-    ),
-    ("PREV", "VNB%"): lambda x: format_value(
-        x,
-        "percent",
-    ),
-    ("CURR", "ANP"): lambda x: format_value(
-        x,
-        "amount",
-    ),
-    ("CURR", "VNB"): lambda x: format_value(
-        x,
-        "amount",
-    ),
-    ("CURR", "VNB%"): lambda x: format_value(
-        x,
-        "percent",
-    ),
-    ("DIFF", "ANP"): lambda x: format_value(
-        x,
-        "diff_amount",
-    ),
-    ("DIFF", "VNB"): lambda x: format_value(
-        x,
-        "diff_amount",
-    ),
-    ("DIFF", "VNB%"): lambda x: format_value(
-        x,
-        "diff_percent",
-    ),
+    (group, metric): (lambda x, _kind=kind: format_value(x, _kind))
+    for group, metrics in _FMT_BY_METRIC.items()
+    for metric, kind in metrics.items()
 }
 
 
 # ════════════════════════════════════════════════════════════════
-# 6. 상단 헤더
+# 5. 상단 헤더 · HTML Report · 탭 컨텍스트
 # ════════════════════════════════════════════════════════════════
 render_top_header(
     title=t("app_title"),
@@ -522,10 +298,6 @@ render_top_header(
     currency=display_currency,
 )
 
-
-# ════════════════════════════════════════════════════════════════
-# 7. HTML Report 및 탭 컨텍스트 구성
-# ════════════════════════════════════════════════════════════════
 html_report = HtmlReport(
     title=t("app_title"),
     subtitle=t("app_subtitle"),
@@ -533,6 +305,11 @@ html_report = HtmlReport(
     currency=display_currency,
     unit_label=unit_label,
 )
+
+
+def _cached_filtered_walk_for_data(*args, **kwargs):
+    """현재 입력 파일 기준으로 캐시되는 filtered walk (탭에서 호출)."""
+    return _cached_filtered_walk(*args, data_key=_data_key, **kwargs)
 
 
 ctx = SimpleNamespace(
@@ -546,11 +323,13 @@ ctx = SimpleNamespace(
     # 환경 및 경로
     cfg=cfg,
     paths=paths,
-    NOTES_FILE=NOTES_FILE,
+    NOTES_FILE=paths["notes_file"],
 
     # 기간 및 통화
     year=year,
     quarter=quarter,
+    prev_year=py,
+    prev_quarter=pq,
     display_currency=display_currency,
     fx_rate=fx_rate,
 
@@ -591,7 +370,7 @@ ctx = SimpleNamespace(
 
     # Expense
     df_exp_curr_raw=df_exp_curr_raw,
-    actual_expense_path=_actual_expense_path,
+    actual_expense_path=paths.get("actual_expense", ""),
 
     # UI 형식
     unit_label=unit_label,
@@ -603,68 +382,41 @@ ctx = SimpleNamespace(
     TH_CENTER=_TH_CENTER,
 
     # 캐시 함수
-    cached_filtered_walk=_cached_filtered_walk,
+    cached_filtered_walk=_cached_filtered_walk_for_data,
 )
 
 
 # ════════════════════════════════════════════════════════════════
-# 8. 탭 렌더링
+# 6. 탭 렌더링
 # ════════════════════════════════════════════════════════════════
-page_tabs = st.tabs([
-    t("tab_summary"),
-    t("tab_sales_mix"),
-    t("tab_demo"),
-    t("tab_economic"),
-    t("tab_commission"),
-    t("tab_expense"),
-])
+_TABS = [
+    ("tab_summary", tab_summary),
+    ("tab_sales_mix", tab_sales_mix),
+    ("tab_demo", tab_demo),
+    ("tab_economic", tab_economic),
+    ("tab_commission", tab_commission),
+    ("tab_expense", tab_expense),
+]
 
-
-with page_tabs[0]:
-    tab_summary.render(ctx)
-
-
-with page_tabs[1]:
-    tab_sales_mix.render(ctx)
-
-
-with page_tabs[2]:
-    tab_demo.render(ctx)
-
-
-with page_tabs[3]:
-    tab_economic.render(ctx)
-
-
-with page_tabs[4]:
-    tab_commission.render(ctx)
-
-
-with page_tabs[5]:
-    tab_expense.render(ctx)
+for _container, (_, _module) in zip(st.tabs([t(key) for key, _ in _TABS]), _TABS):
+    with _container:
+        _module.render(ctx)
 
 
 # ════════════════════════════════════════════════════════════════
-# 9. HTML Export
+# 7. HTML Export · Footer
 # ════════════════════════════════════════════════════════════════
-html_content = html_report.build()
-
 st.divider()
 
-_col_export, _ = st.columns([
-    1,
-    3,
-])
+_col_export, _ = st.columns([1, 3])
 
 with _col_export:
     st.download_button(
         label=t("download_html_report"),
-        data=html_content.encode("utf-8"),
+        data=html_report.build().encode("utf-8"),
         file_name=(
-            f"VNB_Walk_Analysis_"
-            f"{year}_{quarter}_"
-            f"{display_currency}_"
-            f"{language}.html"
+            f"VNB_Walk_Analysis_{year}_{quarter}_"
+            f"{display_currency}_{language}.html"
         ),
         mime="text/html",
         help=t("html_export_help"),
@@ -672,8 +424,4 @@ with _col_export:
         use_container_width=True,
     )
 
-
-# ════════════════════════════════════════════════════════════════
-# 10. Footer
-# ════════════════════════════════════════════════════════════════
 render_footer(t)

@@ -18,8 +18,8 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
+from tabs._walk import render_walk_section
 from utils.auto_analysis import generate_sales_mix_draft
-from utils.charts import create_waterfall_chart
 from utils.charts_extra import mix_compare_bar
 from utils.note import render_note_section
 from utils.processor import (
@@ -30,7 +30,6 @@ from utils.processor import (
 from utils.tables import (
     get_summary_table,
     highlight_top_abs_diff,
-    render_step_detail_table,
 )
 from utils.util import (
     format_value,
@@ -56,7 +55,6 @@ def render(ctx) -> None:
     display_currency = ctx.display_currency
 
     step_order = ctx.STEP_ORDER
-    fx_unit_suffix = ctx.fx_unit_suffix
     unit_label = ctx.unit_label
 
     show_charts = ctx.show_charts
@@ -186,47 +184,11 @@ def render(ctx) -> None:
         scope=scope_label,
     )
 
-    fig_sm_waterfall = create_waterfall_chart(
+    render_walk_section(
+        ctx,
         vnb_sm,
-        waterfall_title,
-        step_order,
-        display_currency,
-        fx_unit_suffix,
-        ct_pq_anp=ct_pq_anp,
-        ct_cq_anp=ct_cq_anp,
-        language=language,
-    )
-
-    st.plotly_chart(
-        fig_sm_waterfall,
-        width="stretch",
-        key="sm_waterfall",
-    )
-
-    html_report.add_plotly(
-        waterfall_title,
-        fig_sm_waterfall,
-        description=unit_label,
-    )
-
-    step_detail_sm = render_step_detail_table(
-        vnb_sm,
-        step_order,
-        display_currency,
-        ct_pq_anp=ct_pq_anp,
-        ct_cq_anp=ct_cq_anp,
-        t=t,
-    )
-
-    html_report.add_dataframe(
-        (
-            "VNB Walk Step Detail"
-            if language == "English"
-            else "VNB Walk Step 상세"
-        ),
-        step_detail_sm,
-        description=unit_label,
-        index=True,
+        chart_title=waterfall_title,
+        chart_key="sm_waterfall",
     )
 
     st.divider()

@@ -55,9 +55,9 @@ def load_config() -> dict:
     load_dotenv(_PROJECT_ROOT / ".env")
 
     return {
+        # 선택 사항: 비워두면 데이터 폴더에서 가장 최근 분기를 자동 선택 (utils/io/periods.py)
         "target_info": {
-            "current_q":  _env_str("NAVI_CURRENT_Q",  "2026 Q3"),
-            "previous_q": _env_str("NAVI_PREVIOUS_Q", "2026 Q2"),
+            "current_q":  _env_str("NAVI_CURRENT_Q",  ""),
         },
         "paths": {
             "base_dir":    _env_str("NAVI_BASE_DIR", "./demo_data"),
@@ -75,12 +75,14 @@ def load_config() -> dict:
                 "fac_prefix":       _env_str("NAVI_FILE_FAC_PREFIX",     "VNBQ"),
                 "fac_suffix":       _env_str("NAVI_FILE_FAC_SUFFIX",     "_INT_RETURN_MR.fac"),
                 "mpf_files":        _env_list("NAVI_MPF_FILES", _DEFAULT_MPF_FILES),
+                # base_dir 바로 아래 분기별 환율표 (QUARTER,FX). 없으면 아래 NAVI_*_FX 사용
+                "fx_rates":         _env_str("NAVI_FILE_FX_RATES",       "fx-rates.csv"),
             },
         },
-        "year_options": [int(y) for y in _env_list("NAVI_YEAR_OPTIONS", ["2026"])],
         # 선택 사항: walk step은 분기별 vnb-walk.parquet에서 자동 추출한다.
         # 값을 주면 순서 힌트로만 쓰고, parquet에 없는 step은 무시된다.
         "step_order": _env_list("NAVI_STEP_ORDER", []),
+        # curr_fx / prev_fx는 fx-rates.csv에 해당 분기가 없을 때만 쓰는 대체값
         "economics": {
             "plan_fx": _env_float("NAVI_PLAN_FX", 1450.0),
             "curr_fx": _env_float("NAVI_CURR_FX", 1488.0),
@@ -104,15 +106,6 @@ def _resolve_base(cfg: dict) -> Path:
     if p.is_absolute():
         return p
     return (_PROJECT_ROOT / p).resolve()
-
-
-def parse_current_quarter(cfg: dict) -> tuple[int, str]:
-    raw = cfg.get("target_info", {}).get("current_q", "")
-    try:
-        parts = raw.strip().split()
-        return int(parts[0]), parts[1].upper()
-    except Exception:
-        return 2026, "Q1"
 
 
 # ════════════════════════════════════════════════════════════════

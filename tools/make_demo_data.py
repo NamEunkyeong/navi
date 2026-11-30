@@ -33,7 +33,7 @@ Q_MONTH = {"Q1": "03", "Q2": "06", "Q3": "09", "Q4": "12"}
 Q_END = {"Q1": "03-31", "Q2": "06-30", "Q3": "09-30", "Q4": "12-31"}
 Q_MONTHS = {"Q1": [1, 2, 3], "Q2": [4, 5, 6], "Q3": [7, 8, 9], "Q4": [10, 11, 12]}
 
-# 분기말 환율 (가상) — .env/config 기본값의 CURR/PREV FX와 맞춤
+# 분기말 환율 (가상) — demo_data/fx-rates.csv로 저장되어 대시보드가 분기별로 자동 사용
 FX = {(2025, "Q4"): 1420.0, (2026, "Q1"): 1445.0, (2026, "Q2"): 1462.0,
       (2026, "Q3"): 1488.0, (2026, "Q4"): 1475.0}
 
@@ -363,6 +363,14 @@ def main(out_root: Path) -> None:
         write_expense(states, q, dash, rng)
         write_scenarios(q, scen, rng)
         print(f"generated {q[0]} {q[1]} → {base}")
+    write_fx_rates(out_root)
+
+
+def write_fx_rates(out_root: Path) -> None:
+    """분기별 기말 환율표 (대시보드 utils/io/periods.py가 읽음)."""
+    pd.DataFrame(
+        [{"QUARTER": f"{y} {q}", "FX": fx} for (y, q), fx in sorted(FX.items())]
+    ).to_csv(out_root / "fx-rates.csv", index=False)
 
 
 if __name__ == "__main__":

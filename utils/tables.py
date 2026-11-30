@@ -14,7 +14,7 @@ from collections.abc import Callable
 import pandas as pd
 import streamlit as st
 
-from styles.theme import PRIMARY, THIRD
+from styles.theme import HIGHLIGHT_ACCENT, HIGHLIGHT_BG
 from utils.util import MILLION
 
 
@@ -444,7 +444,7 @@ def highlight_top_abs_diff(
     diff_col 절대값 기준 상위 top_n 행에 배경색을 적용한다.
     """
     if bg_color is None:
-        bg_color = THIRD[8] + "B3"
+        bg_color = HIGHLIGHT_BG
 
     abs_series = (
         pd.to_numeric(
@@ -467,7 +467,7 @@ def highlight_top_abs_diff(
         if row.name in top_indices:
             style = (
                 f"background-color: {bg_color}; "
-                f"border-left: 3px solid {PRIMARY[3]};"
+                f"border-left: 3px solid {HIGHLIGHT_ACCENT};"
             )
 
             return [style] * len(row)
