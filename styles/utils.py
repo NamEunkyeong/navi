@@ -6,7 +6,7 @@ Streamlit CSS 주입 및 Matplotlib 컬러맵 유틸리티.
 import streamlit as st
 import matplotlib.colors as mcolors
 
-from styles.theme import PRIMARY, THIRD, C_WHITE
+from styles.theme import C_WHITE
 
 
 def local_css(file_name: str) -> None:
@@ -15,10 +15,12 @@ def local_css(file_name: str) -> None:
         st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
 
 
-# 0을 중심으로 하는 발산형 컬러맵 (연한 Blue ← 0 → 연한 Mint)
-# 진한 끝색은 셀 글씨를 가리므로 연한 톤으로 둔다.
+# 0을 중심으로 하는 발산형 컬러맵 (아주 연한 Blue ← 0 → 아주 연한 Mint)
+# 진한 끝색은 셀 글씨를 가리고 눈에 띄게 무거워서 파스텔 톤으로 둔다.
+HEATMAP_LOW  = "#D4ECF7"   # Model보다 작음
+HEATMAP_HIGH = "#D2F2DE"   # Model보다 큼
 cmap_custom = mcolors.LinearSegmentedColormap.from_list(
-    "vnb_theme", [PRIMARY[6], C_WHITE, THIRD[7]]
+    "vnb_theme", [HEATMAP_LOW, C_WHITE, HEATMAP_HIGH]
 )
 
 

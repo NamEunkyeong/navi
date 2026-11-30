@@ -940,11 +940,7 @@ def plan_vs_actual_bar(
             y=df[plan_col],
             name="Plan",
             marker=dict(
-                color=SUPPORT[5],
-                line=dict(
-                    color=SUPPORT[2],
-                    width=0.5,
-                ),
+                color=SUPPORT[6],
             ),
             hovertemplate=(
                 "<b>%{x}</b><br>"
@@ -960,11 +956,7 @@ def plan_vs_actual_bar(
             y=df[actual_col],
             name="Actual",
             marker=dict(
-                color=PRIMARY[3],
-                line=dict(
-                    color=PRIMARY[1],
-                    width=0.5,
-                ),
+                color=PRIMARY[5],
             ),
             hovertemplate=(
                 "<b>%{x}</b><br>"
