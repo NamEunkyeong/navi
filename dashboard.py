@@ -91,14 +91,10 @@ def _cached_filtered_walk(
 
 
 # ════════════════════════════════════════════════════════════════
-# 1. 설정 로드 · 페이지 설정
+# 1. 페이지 설정 · 설정 로드
 # ════════════════════════════════════════════════════════════════
-cfg = load_config()
-
-PLAN_FX_RATE = cfg["economics"]["plan_fx"]
-OTHER_LIMIT = cfg["analysis_settings"]["term_others_limit"]
-_STEP_ORDER_HINT = cfg.get("step_order", [])
-
+# set_page_config는 반드시 첫 Streamlit 명령이어야 한다 (구버전 Streamlit은
+# 캐시 함수의 로딩 스피너도 명령으로 취급해 load_config보다 먼저 호출해야 함).
 st.set_page_config(
     layout="wide",
     page_title="VNB Walk Analysis",
@@ -107,6 +103,12 @@ st.set_page_config(
 )
 
 local_css("styles/style.css")
+
+cfg = load_config()
+
+PLAN_FX_RATE = cfg["economics"]["plan_fx"]
+OTHER_LIMIT = cfg["analysis_settings"]["term_others_limit"]
+_STEP_ORDER_HINT = cfg.get("step_order", [])
 
 
 # ════════════════════════════════════════════════════════════════

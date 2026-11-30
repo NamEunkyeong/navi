@@ -263,39 +263,45 @@ hr {
     padding-bottom: 0;
 }
 [data-testid="stSidebar"] h2 a { display: none !important; }
+/* sidebar 입력칸(연도·분기 드롭다운, FX 숫자 입력): 흰 배경 + 남색 글씨.
+   Streamlit 버전마다 내부 구조가 달라서 칸 배경과 글자색을 모두 명시한다. */
 [data-testid="stSidebar"] [data-baseweb="select"] > div,
-[data-testid="stSidebar"] .stSelectbox .react-aria-ComboBox > div {
-    background-color: rgba(255, 255, 255, 0.08) !important;
-    color: var(--C_WHITE) !important;
-    border-color: rgba(255, 255, 255, 0.18) !important;
+[data-testid="stSidebar"] .stSelectbox .react-aria-ComboBox > div,
+[data-testid="stSidebar"] [data-testid="stNumberInputContainer"],
+[data-testid="stSidebar"] [data-baseweb="input"],
+[data-testid="stSidebar"] [data-baseweb="base-input"] {
+    background-color: var(--C_WHITE) !important;
+    border-color: rgba(255, 255, 255, 0.4) !important;
     border-radius: var(--radius-sm);
-}
-[data-testid="stSidebar"] .stSelectbox input {
-    background: transparent !important;
-    color: var(--C_WHITE) !important;
-    -webkit-text-fill-color: var(--C_WHITE) !important;
 }
 [data-testid="stSidebar"] [data-baseweb="select"] *,
-[data-testid="stSidebar"] .stSelectbox button { color: var(--C_WHITE) !important; }
-[data-testid="stSidebar"] [data-baseweb="select"] svg,
-[data-testid="stSidebar"] .stSelectbox svg { fill: rgba(255, 255, 255, 0.7) !important; color: rgba(255, 255, 255, 0.7) !important; }
+[data-testid="stSidebar"] .stSelectbox input,
+[data-testid="stSidebar"] .stSelectbox button,
 [data-testid="stSidebar"] input[type="number"],
 [data-testid="stSidebar"] input[type="text"] {
-    background-color: transparent !important;
-    color: var(--C_WHITE) !important;
-    -webkit-text-fill-color: var(--C_WHITE) !important;
-    border-color: rgba(255, 255, 255, 0.18) !important;
+    color: var(--P0) !important;
+    -webkit-text-fill-color: var(--P0) !important;
 }
-[data-testid="stSidebar"] [data-testid="stNumberInputContainer"],
-[data-testid="stSidebar"] [data-baseweb="input"] {
-    background-color: rgba(255, 255, 255, 0.08) !important;
-    border-color: rgba(255, 255, 255, 0.18) !important;
-    border-radius: var(--radius-sm);
+[data-testid="stSidebar"] .stSelectbox input,
+[data-testid="stSidebar"] input[type="number"],
+[data-testid="stSidebar"] input[type="text"] {
+    background-color: var(--C_WHITE) !important;
+    font-weight: 600;
+}
+[data-testid="stSidebar"] [data-baseweb="select"] svg,
+[data-testid="stSidebar"] .stSelectbox svg {
+    fill: var(--P3) !important;
+    color: var(--P3) !important;
 }
 [data-testid="stSidebar"] [data-testid="stNumberInputStepDown"],
 [data-testid="stSidebar"] [data-testid="stNumberInputStepUp"] {
-    background: transparent !important;
-    color: rgba(255, 255, 255, 0.7) !important;
+    background: var(--C_WHITE) !important;
+    color: var(--P0) !important;
+}
+[data-testid="stSidebar"] [data-testid="stNumberInputStepDown"] svg,
+[data-testid="stSidebar"] [data-testid="stNumberInputStepUp"] svg {
+    fill: var(--P0) !important;
+    color: var(--P0) !important;
 }
 [data-testid="stSidebar"] hr { border-color: rgba(255, 255, 255, 0.12) !important; }
 
