@@ -195,23 +195,44 @@ def build_states(rng: np.random.Generator) -> tuple[dict, dict]:
 # ════════════════════════════════════════════════════════════════
 # 2. 파일 작성
 # ════════════════════════════════════════════════════════════════
+# LV 시나리오: MR 결과에 상품별 계수를 곱해 만든다 (난수를 쓰지 않으므로 MR 데이터는 그대로).
+# 금리 민감 상품일수록 LV에서 VNB가 더 낮게 나오도록 했다.
+SCENARIOS = ("MR", "LV")
+
+
+def _scenario_factor(scenario: str, code: str) -> float:
+    if scenario == "MR":
+        return 1.0
+    product = next(x for x in PRODUCTS if x.code == code)
+    return 0.72 if product.rate_sensitive else 0.9
+
+
 def write_vnb(states, q, out: Path):
     date = f"{q[0]}-{Q_END[q[1]]}"
     prod = {p.code: p for p in PRODUCTS}
     rows = []
-    for (ch, code), s in states[q].items():
-        p = prod[code]
-        common = {"DATE": date, "SCEN": "MR", "CHANNEL": ch, "PRODUCT_GROUP1": p.group,
-                  "PRODUCT_GROUP2": p.mpf_file.upper(), "PRODUCT": code, "CURRENCY": p.currency,
-                  "ANP": s["anp"]}
-        rows.append({**common, "EXPTU_IDX": 0, "TVOG_IDX": 0, "VNB": s["core"]})
-        rows.append({**common, "EXPTU_IDX": 1, "TVOG_IDX": 0, "VNB": s["core"] + s["etu"]})
-        rows.append({**common, "EXPTU_IDX": 1, "TVOG_IDX": 1, "VNB": s["core"] + s["etu"] - s["tvog"]})
+    for scen in SCENARIOS:
+        for (ch, code), s in states[q].items():
+            p = prod[code]
+            k = _scenario_factor(scen, code)
+            common = {"DATE": date, "SCEN": scen, "CHANNEL": ch, "PRODUCT_GROUP1": p.group,
+                      "PRODUCT_GROUP2": p.mpf_file.upper(), "PRODUCT": code, "CURRENCY": p.currency,
+                      "ANP": s["anp"]}
+            rows.append({**common, "EXPTU_IDX": 0, "TVOG_IDX": 0, "VNB": k * s["core"]})
+            rows.append({**common, "EXPTU_IDX": 1, "TVOG_IDX": 0, "VNB": k * (s["core"] + s["etu"])})
+            rows.append({**common, "EXPTU_IDX": 1, "TVOG_IDX": 1,
+                         "VNB": k * (s["core"] + s["etu"] - s["tvog"])})
     pd.DataFrame(rows).to_parquet(out / "vnb.parquet", index=False)
 
 
 def write_walk(walks, q, out: Path):
-    pd.DataFrame(walks[q]).to_parquet(out / "vnb-walk.parquet", index=False)
+    frames = []
+    for scen in SCENARIOS:
+        df = pd.DataFrame(walks[q])
+        df["VNB"] = df["VNB"] * df["PRODUCT"].map(lambda code: _scenario_factor(scen, code))
+        df.insert(0, "SCEN", scen)
+        frames.append(df)
+    pd.concat(frames, ignore_index=True).to_parquet(out / "vnb-walk.parquet", index=False)
 
 
 def write_mpf(states, q, out: Path, rng: np.random.Generator):
@@ -344,6 +365,13 @@ def write_scenarios(q, out: Path, rng: np.random.Generator):
         usd = 0.039 + 0.006 * (1 - np.exp(-t / 120)) + shift * 0.6
         lines.append(f"*,{t},{krw:.6f},{usd:.6f}")
     (out / f"VNBQ{q[1][1]}_INT_RETURN_MR.fac").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    # LV 시나리오 금리: MR보다 낮은 수준 (기초 금리 -60bp)
+    lv_lines = lines[:2] + [
+        f"*,{t},{float(krw) - 0.006:.6f},{float(usd) - 0.006:.6f}"
+        for _, t, krw, usd in (line.split(",") for line in lines[2:])
+    ]
+    (out / f"VNBQ{q[1][1]}_INT_RETURN_LV.fac").write_text("\n".join(lv_lines) + "\n", encoding="utf-8")
 
 
 def main(out_root: Path) -> None:

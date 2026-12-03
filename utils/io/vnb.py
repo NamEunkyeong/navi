@@ -10,7 +10,8 @@ import pandas as pd
 
 from .config import quarter_end_date
 
-# 대시보드가 보는 기준 시나리오. vnb.parquet과 vnb-walk.parquet 모두 이 값으로 거른다.
+# 기본 시나리오. 사이드바에서 고른 시나리오(MR/LV 등)로 vnb.parquet과
+# vnb-walk.parquet을 모두 거르며, 선택하지 않으면 이 값을 쓴다.
 BASE_SCENARIO = "MR"
 
 
@@ -27,6 +28,7 @@ def _vnb_slice(
     exptu: int,
     tvog: int,
     date_str: str | None = None,
+    scenario: str = BASE_SCENARIO,
 ) -> pd.DataFrame:
     """
     SCEN=='MR' & EXPTU_IDX==exptu & TVOG_IDX==tvog 필터.
@@ -36,7 +38,7 @@ def _vnb_slice(
         return df
     scen_col = scenario_column(df) or "SCEN"
     mask = (
-        (df[scen_col] == BASE_SCENARIO) &
+        (df[scen_col] == scenario) &
         (df["EXPTU_IDX"] == exptu) &
         (df["TVOG_IDX"]  == tvog)
     )
@@ -51,9 +53,10 @@ def get_vnb_cq(
     channel: str = "Company Total",
     product_group: str = "Company Total",
     product: str = "All",
+    scenario: str = BASE_SCENARIO,
 ) -> pd.DataFrame:
-    """CQ: SCEN=MR, EXPTU=1, TVOG=1. date_str / channel / product_group / product 필터 가능."""
-    result = _vnb_slice(df, 1, 1, date_str)
+    """CQ: SCEN=scenario, EXPTU=1, TVOG=1. date_str / channel / product_group / product 필터 가능."""
+    result = _vnb_slice(df, 1, 1, date_str, scenario)
     if not result.empty:
         if channel != "Company Total" and "CHANNEL" in result.columns:
             result = result[result["CHANNEL"] == channel]
@@ -74,6 +77,7 @@ def _build_walk_prefix_from_df(
     channel: str = "Company Total",
     product_group: str = "Company Total",
     product: str = "All",
+    scenario: str = BASE_SCENARIO,
 ) -> pd.DataFrame:
     """
     전분기 VNB df → PQ / PQ_TVOG / PQ_ETU 3 step 추출.
@@ -92,7 +96,7 @@ def _build_walk_prefix_from_df(
     ch_mask   = (df["CHANNEL"] == channel) if (channel != "Company Total" and "CHANNEL" in df.columns) else pd.Series(True, index=df.index)
     pg_mask   = (df["PRODUCT_GROUP1"] == product_group) if (product_group != "Company Total" and "PRODUCT_GROUP1" in df.columns) else pd.Series(True, index=df.index)
     prod_mask = (df["PRODUCT"] == product) if (product != "All" and "PRODUCT" in df.columns) else pd.Series(True, index=df.index)
-    base_mask = date_mask & ch_mask & pg_mask & prod_mask & (df[scen_col] == BASE_SCENARIO)
+    base_mask = date_mask & ch_mask & pg_mask & prod_mask & (df[scen_col] == scenario)
 
     def _s(exptu, tvog, col="VNB"):
         mask = base_mask & (df["EXPTU_IDX"] == exptu) & (df["TVOG_IDX"] == tvog)

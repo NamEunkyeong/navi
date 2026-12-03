@@ -23,6 +23,7 @@ VNB Walk Analysis 메인 대시보드 (Pro Edition).
 """
 
 from html import escape
+from pathlib import Path
 from types import SimpleNamespace
 
 import streamlit as st
@@ -71,6 +72,7 @@ def _cached_filtered_walk(
     display_currency,
     product="All",
     data_key="",
+    scenario="MR",
 ):
     """필터된 walk를 캐시해서 필터 변경 시 전체 재계산을 방지한다.
 
@@ -88,6 +90,7 @@ def _cached_filtered_walk(
         product=product,
         fx_rate=fx_rate,
         display_currency=display_currency,
+        scenario=scenario,
     )
 
 
@@ -156,6 +159,18 @@ with st.sidebar:
     # 탭별 필터 선택값 — Time Selection 위에 두고, 탭이 그려진 뒤(맨 아래 7번)에 채운다.
     _filters_box = st.empty()
 
+    # ── 시나리오: 선택한 시나리오 기준으로 VNB·Walk·금리 시나리오를 모두 본다 ──
+    st.header(t("scenario"))
+    _scenario_options = cfg.get("scenarios") or ["MR"]
+    scenario = st.radio(
+        t("scenario"),
+        _scenario_options,
+        horizontal=True,
+        label_visibility="collapsed",
+        help=t("scenario_help"),
+        key="scenario",
+    )
+
     # ── 기간: 데이터 폴더에 있는 분기만 선택지로 보여준다 ─────────
     st.header(t("time_selection"))
 
@@ -204,7 +219,7 @@ with st.sidebar:
     st.markdown(
         f"""
         <div class="sidebar-period">
-            <strong>{t("period")}</strong>
+            <strong>{t("period")} · {scenario}</strong>
             <span>{t("current_period")}: {year} {quarter}
                 · ₩{CURR_FX_RATE:,.1f}/$</span>
             <span>{t("previous_period")}: {py} {pq}
@@ -228,7 +243,11 @@ with st.sidebar:
 # ════════════════════════════════════════════════════════════════
 # 3. 경로 계산 및 데이터 로드
 # ════════════════════════════════════════════════════════════════
-paths = build_paths(cfg, year, quarter)
+paths = build_paths(cfg, year, quarter, scenario)
+# 메모(분석 리포트)는 시나리오별로 따로 저장한다. MR은 예전 파일 이름 그대로 쓴다.
+if scenario != "MR":
+    _notes_path = Path(paths["notes_file"])
+    paths["notes_file"] = str(_notes_path.with_name(f"{_notes_path.stem}_{scenario}{_notes_path.suffix}"))
 _data_key = _paths_mtime(paths)
 
 (
@@ -242,7 +261,10 @@ _data_key = _paths_mtime(paths)
     df_comm_curr_raw,
     df_comm_prev_raw,
     df_exp_curr_raw,
-) = load_all_data(year, quarter, paths, _mtime=_data_key)
+) = load_all_data(year, quarter, paths, _mtime=_data_key, scenario=scenario)
+
+if df_vnb_curr_raw.empty:
+    st.warning(t("scenario_no_data", scenario=scenario, period=f"{year} {quarter}"))
 
 # 이번 분기 vnb-walk.parquet에 실제로 있는 walk step만 순서대로 사용
 STEP_ORDER = build_step_order(df_vnb_res_raw, _STEP_ORDER_HINT)
@@ -267,7 +289,7 @@ _CT_CQ_ANP = float(_walk_anp.get("CQ", 0.0))
 
 fx_unit_suffix = "$" if display_currency == "USD" else "₩"
 unit_label = t("unit_millions", symbol=fx_unit_suffix)
-period_label = f"{year} {quarter}"
+period_label = f"{year} {quarter} · {scenario}"
 
 
 def _options_with_total(column: str) -> list:
@@ -315,7 +337,7 @@ html_report = HtmlReport(
 
 def _cached_filtered_walk_for_data(*args, **kwargs):
     """현재 입력 파일 기준으로 캐시되는 filtered walk (탭에서 호출)."""
-    return _cached_filtered_walk(*args, data_key=_data_key, **kwargs)
+    return _cached_filtered_walk(*args, data_key=_data_key, scenario=scenario, **kwargs)
 
 
 ctx = SimpleNamespace(
@@ -334,6 +356,7 @@ ctx = SimpleNamespace(
     # 기간 및 통화
     year=year,
     quarter=quarter,
+    scenario=scenario,
     prev_year=py,
     prev_quarter=pq,
     display_currency=display_currency,

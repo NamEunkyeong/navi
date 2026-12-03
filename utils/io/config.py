@@ -59,6 +59,8 @@ def load_config() -> dict:
         "target_info": {
             "current_q":  _env_str("NAVI_CURRENT_Q",  ""),
         },
+        # 사이드바 시나리오 선택지. 첫 번째 값이 기본값이다.
+        "scenarios": _env_list("NAVI_SCENARIOS", ["MR", "LV"]),
         "paths": {
             "base_dir":    _env_str("NAVI_BASE_DIR", "./demo_data"),
             # 비워두면 base_dir/YYYY/MM/dashboard/<file_names.lob_mapping> 자동 사용
@@ -131,7 +133,21 @@ def prev_quarter(year: int, q: str) -> tuple[int, str]:
 # ════════════════════════════════════════════════════════════════
 # 경로 계산
 # ════════════════════════════════════════════════════════════════
-def build_paths(cfg: dict, year: int, quarter: str) -> dict:
+def _scenario_fac_name(name: str, scenario: str) -> str:
+    """FAC 파일명의 '_MR' 부분을 선택 시나리오로 바꾼다. 예: _INT_RETURN_MR.fac → _INT_RETURN_LV.fac"""
+    stem, dot, ext = name.rpartition(".")
+    if stem.endswith("_MR"):
+        return f"{stem[:-3]}_{scenario}{dot}{ext}"
+    return name
+
+
+def _scenario_fac_path(folder: Path, file_name: str, scenario: str) -> str:
+    """선택 시나리오의 FAC 파일이 있으면 그 경로, 없으면 기본(MR) 파일 경로."""
+    candidate = folder / _scenario_fac_name(file_name, scenario)
+    return str(candidate if candidate.exists() else folder / file_name)
+
+
+def build_paths(cfg: dict, year: int, quarter: str, scenario: str = "MR") -> dict:
     """
     변경 사항 (v48 폴더 재구성)
     ──────────────────────────
@@ -193,6 +209,6 @@ def build_paths(cfg: dict, year: int, quarter: str) -> dict:
 
         "fa_spread_curr": str(curr / "scenarios" / f"{fa_prefix}-{curr_ym}.xlsx"),
         "fa_spread_prev": str(prev / "scenarios" / f"{fa_prefix}-{prev_ym}.xlsx"),
-        "fac_curr": str(curr / "scenarios" / f"{fac_prefix}{quarter[1]}{fac_suffix}"),
-        "fac_prev": str(prev / "scenarios" / f"{fac_prefix}{pq[1]}{fac_suffix}"),
+        "fac_curr": _scenario_fac_path(curr / "scenarios", f"{fac_prefix}{quarter[1]}{fac_suffix}", scenario),
+        "fac_prev": _scenario_fac_path(prev / "scenarios", f"{fac_prefix}{pq[1]}{fac_suffix}", scenario),
     }

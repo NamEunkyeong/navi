@@ -23,6 +23,7 @@ def build_filtered_walk(
     product: str = "All",
     fx_rate: float = 1.0,
     display_currency: str = "KRW",
+    scenario: str = BASE_SCENARIO,
 ) -> "pd.DataFrame":
     """
     채널/상품군/상품 필터를 반영한 VNB Walk DataFrame 동적 생성.
@@ -36,15 +37,18 @@ def build_filtered_walk(
     prefix = _build_walk_prefix_from_df(
         df_vnb_prev_full, py, pq_str,
         channel=channel, product_group=product_group, product=product,
+        scenario=scenario,
     )
 
     _FIXED = {"PQ", "PQ_TVOG", "PQ_ETU", "CQ_TVOG", "CQ"}
     walk_f = df_walk_file.copy()
-    # walk 파일에 여러 시나리오가 있으면 PQ/CQ와 같은 기준 시나리오(MR)만 쓴다.
-    # (시나리오 컬럼이 없으면 전부 기준 시나리오로 본다.)
+    # walk 파일에 여러 시나리오가 있으면 선택한 시나리오만 쓴다 (PQ/CQ와 같은 기준).
+    # 시나리오 컬럼이 없는 예전 형식 파일은 기본 시나리오(MR) 데이터로 본다.
     scen_col = scenario_column(walk_f)
     if scen_col:
-        walk_f = walk_f[walk_f[scen_col].isna() | (walk_f[scen_col] == BASE_SCENARIO)]
+        walk_f = walk_f[walk_f[scen_col].isna() | (walk_f[scen_col] == scenario)]
+    elif scenario != BASE_SCENARIO:
+        walk_f = walk_f.iloc[0:0]
     if channel != "Company Total" and "CHANNEL" in walk_f.columns:
         walk_f = walk_f[walk_f["CHANNEL"] == channel]
     if product_group != "Company Total" and "PRODUCT_GROUP1" in walk_f.columns:
@@ -54,7 +58,7 @@ def build_filtered_walk(
     if "STEP" in walk_f.columns:
         walk_f = walk_f[~walk_f["STEP"].isin(_FIXED)]
 
-    cq_df  = get_vnb_cq(df_vnb_curr_full, curr_end, channel=channel, product_group=product_group, product=product)
+    cq_df  = get_vnb_cq(df_vnb_curr_full, curr_end, channel=channel, product_group=product_group, product=product, scenario=scenario)
     cq_vnb = float(cq_df["VNB"].sum()) if not cq_df.empty else 0.0
     cq_anp = float(cq_df["ANP"].sum()) if not cq_df.empty else 0.0
 

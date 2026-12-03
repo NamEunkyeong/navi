@@ -56,6 +56,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "display_currency": "Display Currency",
         "display_currency_help": "전체 데이터를 해당 통화로 환산하여 표시합니다.",
         "language_help": "대시보드 화면과 분석 보고서의 표시 언어를 선택합니다.",
+        "scenario": "Scenario",
+        "scenario_help": "선택한 시나리오 기준으로 VNB, Walk, 금리 시나리오 등 대시보드 전체를 표시합니다.",
+        "scenario_no_data": "{period}에 {scenario} 시나리오 VNB 데이터가 없습니다. vnb.parquet의 SCEN 값을 확인하세요.",
         "time_selection": "Time Selection",
         "year": "Year",
         "quarter": "Quarter",
@@ -244,6 +247,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Select the display language for the dashboard "
             "and analysis reports."
         ),
+        "scenario": "Scenario",
+        "scenario_help": "Show the whole dashboard (VNB, walk, rate scenarios) for the selected scenario.",
+        "scenario_no_data": "No {scenario} scenario VNB data for {period}. Check the SCEN values in vnb.parquet.",
         "time_selection": "Time Selection",
         "year": "Year",
         "quarter": "Quarter",

@@ -15,7 +15,7 @@ from .commission import load_commission_data
 from .config import prev_quarter, quarter_end_date
 from .mpf import _MPF_FILES, _load_mpf_dir
 from .filtered_walk import build_filtered_walk
-from .vnb import get_vnb_cq
+from .vnb import BASE_SCENARIO, get_vnb_cq
 
 
 def _paths_mtime(paths: dict) -> str:
@@ -49,7 +49,8 @@ def _read_parquet_or_warn(path: str, label: str, columns: list[str] | None = Non
 
 
 @st.cache_data(show_spinner=False)
-def load_all_data(year: int, quarter: str, paths: dict, _mtime: str = "") -> tuple:
+def load_all_data(year: int, quarter: str, paths: dict, _mtime: str = "",
+                  scenario: str = BASE_SCENARIO) -> tuple:
     """
     분기 데이터 전체 로드. _mtime은 캐시 무효화용(_paths_mtime 결과) — 파일이
     바뀌면 키가 달라져 자동으로 다시 읽는다.
@@ -57,8 +58,8 @@ def load_all_data(year: int, quarter: str, paths: dict, _mtime: str = "") -> tup
     반환 순서:
     df_mpf_prev, df_mpf_curr,
     df_vnb_walk,            ← PQ prefix + walk file + CQ_TVOG + CQ (Company Total)
-    df_vnb_curr,            ← CQ slice (EXPTU=1,TVOG=1,SCEN=MR)
-    df_vnb_prev,            ← PQ slice (EXPTU=1,TVOG=1,SCEN=MR)
+    df_vnb_curr,            ← CQ slice (EXPTU=1,TVOG=1,SCEN=scenario)
+    df_vnb_prev,            ← PQ slice (EXPTU=1,TVOG=1,SCEN=scenario)
     df_vnb_curr_full, df_vnb_prev_full,   ← 원본 전체
     df_comm_curr, df_comm_prev,
     df_exp_curr
@@ -69,11 +70,12 @@ def load_all_data(year: int, quarter: str, paths: dict, _mtime: str = "") -> tup
     vnb_prev_full = _read_parquet_or_warn(paths["vnb_prev"], "전분기 VNB")
     walk_file = _read_parquet_or_warn(paths["vnb_walk"], "Walk", columns=["STEP", "VNB", "ANP"])
 
-    df_vnb_curr = get_vnb_cq(vnb_curr_full, quarter_end_date(year, quarter))
-    df_vnb_prev = get_vnb_cq(vnb_prev_full, quarter_end_date(py, pq))
+    df_vnb_curr = get_vnb_cq(vnb_curr_full, quarter_end_date(year, quarter), scenario=scenario)
+    df_vnb_prev = get_vnb_cq(vnb_prev_full, quarter_end_date(py, pq), scenario=scenario)
 
     # Company Total walk — 필터 탭과 같은 함수로 만들어 계산 로직을 한 곳에 둔다.
-    df_vnb_walk = build_filtered_walk(vnb_prev_full, vnb_curr_full, walk_file, year, quarter)
+    df_vnb_walk = build_filtered_walk(vnb_prev_full, vnb_curr_full, walk_file, year, quarter,
+                                      scenario=scenario)
 
     mpf_files = paths.get("mpf_files") or _MPF_FILES
     product_groups = _product_group_map(vnb_curr_full, vnb_prev_full)
