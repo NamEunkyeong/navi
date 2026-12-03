@@ -356,7 +356,7 @@ hr {
 .sidebar-period span { display: block; font-variant-numeric: tabular-nums; }
 
 /* sidebar 탭별 필터 선택값 */
-.sidebar-filters { margin-top: 0.6rem; }
+.sidebar-filters { margin: 0.6rem 0 0.4rem; }
 .sidebar-filter-row { margin-top: 6px; }
 .sidebar-filter-row em {
     display: block;

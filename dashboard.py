@@ -153,6 +153,9 @@ with st.sidebar:
 
     t = get_translator(language)
 
+    # 탭별 필터 선택값 — Time Selection 위에 두고, 탭이 그려진 뒤(맨 아래 7번)에 채운다.
+    _filters_box = st.empty()
+
     # ── 기간: 데이터 폴더에 있는 분기만 선택지로 보여준다 ─────────
     st.header(t("time_selection"))
 
@@ -210,9 +213,6 @@ with st.sidebar:
         """,
         unsafe_allow_html=True,
     )
-
-    # 탭별 필터 선택값 — 탭이 그려진 뒤(맨 아래 7번)에 채운다.
-    _filters_box = st.empty()
 
     st.divider()
 
