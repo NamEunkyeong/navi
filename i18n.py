@@ -64,6 +64,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "period": "Period",
         "current_period": "Current",
         "previous_period": "Previous",
+        "selected_filters": "선택 필터",
         "no_quarter_data": (
             "{base_dir} 아래에서 분석할 분기 데이터를 찾지 못했습니다. "
             "YYYY/MM/outputs/ 폴더에 vnb-walk 파일이 있는지 확인하세요."
@@ -251,6 +252,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "period": "Period",
         "current_period": "Current",
         "previous_period": "Previous",
+        "selected_filters": "Selected Filters",
         "no_quarter_data": (
             "No quarter data found under {base_dir}. "
             "Check that YYYY/MM/outputs/ contains the vnb-walk file."

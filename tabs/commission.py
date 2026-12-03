@@ -123,6 +123,11 @@ def render(ctx) -> None:
             key=f"comm_prod_{target_ch_comm}",
         )
 
+    ctx.selections["tab_commission"] = [
+        (t("select_channel"), target_ch_comm),
+        (t("select_product"), target_prod_comm),
+    ]
+
     if (
         target_prod_comm != "All"
         and "PRODUCT" in df_comm_channel.columns

@@ -22,6 +22,7 @@ VNB Walk Analysis 메인 대시보드 (Pro Edition).
 따로 설정하지 않아도 바로 선택할 수 있다.
 """
 
+from html import escape
 from types import SimpleNamespace
 
 import streamlit as st
@@ -210,6 +211,9 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
+    # 탭별 필터 선택값 — 탭이 그려진 뒤(맨 아래 7번)에 채운다.
+    _filters_box = st.empty()
+
     st.divider()
 
     if st.button(
@@ -385,6 +389,9 @@ ctx = SimpleNamespace(
 
     # 캐시 함수
     cached_filtered_walk=_cached_filtered_walk_for_data,
+
+    # 탭이 자기 필터 선택값을 기록하는 곳: {탭 i18n 키: [(라벨, 값[, 기본값]), ...]}
+    selections={},
 )
 
 
@@ -403,6 +410,44 @@ _TABS = [
 for _container, (_, _module) in zip(st.tabs([t(key) for key, _ in _TABS]), _TABS):
     with _container:
         _module.render(ctx)
+
+
+# ════════════════════════════════════════════════════════════════
+# 사이드바 — 탭별 필터 선택값 요약
+# ════════════════════════════════════════════════════════════════
+_DEFAULT_CHOICES = {"Company Total", "All"}
+
+
+def _is_default(item: tuple) -> bool:
+    """(라벨, 값[, 기본값]) — 기본값을 주지 않으면 Company Total / All을 기본으로 본다."""
+    value = str(item[1])
+    return value == str(item[2]) if len(item) > 2 else value in _DEFAULT_CHOICES
+
+
+def _filters_html(selections: dict) -> str:
+    rows = []
+    for tab_key, _ in _TABS:
+        items = selections.get(tab_key)
+        if not items:
+            continue
+        values = " · ".join(
+            f'<b class="{"is-default" if _is_default(item) else "is-set"}"'
+            f' title="{escape(str(item[0]))}">{escape(str(item[1]))}</b>'
+            for item in items
+        )
+        rows.append(
+            f'<div class="sidebar-filter-row">'
+            f'<em>{escape(t(tab_key))}</em><span>{values}</span></div>'
+        )
+    if not rows:
+        return ""
+    return (
+        f'<div class="sidebar-period sidebar-filters">'
+        f'<strong>{t("selected_filters")}</strong>{"".join(rows)}</div>'
+    )
+
+
+_filters_box.markdown(_filters_html(ctx.selections), unsafe_allow_html=True)
 
 
 # ════════════════════════════════════════════════════════════════

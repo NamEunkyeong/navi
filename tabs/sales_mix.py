@@ -107,6 +107,11 @@ def render(ctx) -> None:
             key="sm_ch_filter",
         )
 
+    ctx.selections["tab_sales_mix"] = [
+        (t("product_group"), target_pg_sm),
+        (t("channel"), target_ch_sm),
+    ]
+
     scope_label = (
         f"{target_pg_sm} × {target_ch_sm}"
     )

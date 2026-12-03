@@ -355,6 +355,20 @@ hr {
 }
 .sidebar-period span { display: block; font-variant-numeric: tabular-nums; }
 
+/* sidebar 탭별 필터 선택값 */
+.sidebar-filters { margin-top: 0.6rem; }
+.sidebar-filter-row { margin-top: 6px; }
+.sidebar-filter-row em {
+    display: block;
+    font-style: normal;
+    font-size: 11px;
+    color: rgba(203, 241, 255, 0.6);
+}
+.sidebar-filter-row span { line-height: 1.5; }
+.sidebar-filter-row b { font-weight: 600; }
+.sidebar-filter-row b.is-default { color: rgba(255, 255, 255, 0.55); font-weight: 500; }
+.sidebar-filter-row b.is-set { color: var(--T6); }
+
 /* sidebar 캐시 초기화 버튼 (outline) */
 [data-testid="stSidebar"] div.stButton button,
 [data-testid="stSidebar"] div.stButton button:focus,

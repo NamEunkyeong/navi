@@ -138,6 +138,12 @@ def render(ctx) -> None:
             ),
         )
 
+    ctx.selections["tab_demo"] = [
+        (t("product_group"), target_pg_dm),
+        (t("channel"), target_ch_dm),
+        (t("product"), target_prod_dm),
+    ]
+
     # ════════════════════════════════════════════════════════════
     # 2. 선택 범위 데이터
     # ════════════════════════════════════════════════════════════

@@ -80,6 +80,10 @@ def render(ctx) -> None:
         key="exp_scope",
     )
 
+    ctx.selections["tab_expense"] = [
+        (t("channel_scope"), target_ch_exp),
+    ]
+
     # ════════════════════════════════════════════════════════════
     # 2. Expense Data
     # ════════════════════════════════════════════════════════════

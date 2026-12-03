@@ -93,6 +93,10 @@ def render(ctx) -> None:
             key="economic_scenario_currency",
         )
 
+        ctx.selections["tab_economic"] = [
+            (t("scenario_currency"), economic_currency, "KRW"),
+        ]
+
         st.caption(
             t("economic_scenario_caption")
         )
