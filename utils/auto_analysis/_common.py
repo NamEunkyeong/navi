@@ -12,6 +12,9 @@ import pandas as pd
 
 from utils.util import MILLION
 
+# 소수점 둘째 자리 표시 기준으로 0이 되는 변동은 "보합"으로 본다.
+NEUTRAL_EPS = 0.005
+
 
 def _is_english(
     language: str | None,
@@ -38,10 +41,10 @@ def _fmt_amt(
         else "₩"
     )
 
-    return (
-        f"{symbol}"
-        f"{val / MILLION:,.1f}M"
-    )
+    millions = round(val / MILLION, 1)
+    sign = "-" if millions < 0 else ""
+
+    return f"{sign}{symbol}{abs(millions):,.1f}M"
 
 
 def _fmt_pct(
@@ -52,6 +55,10 @@ def _fmt_pct(
     """퍼센트 또는 Percentage Point 문자열을 생성한다."""
     if pd.isna(val):
         return "-"
+
+    # 반올림 후 0이면 "-0.00"/"+0.00" 대신 "±0.00"/"0.00"으로 표시한다.
+    if round(float(val), 2) == 0:
+        return f"{'±' if with_sign else ''}0.00{suffix}"
 
     number_format = (
         "+,.2f"
@@ -127,10 +134,10 @@ def _trend_word(
             else "보합"
         )
 
-    if diff > 0:
+    if diff >= NEUTRAL_EPS:
         return positive_word
 
-    if diff < 0:
+    if diff <= -NEUTRAL_EPS:
         return negative_word
 
     return neutral_word

@@ -11,7 +11,7 @@ Summary 탭 자동 분석 초안 생성.
 4. Margin Analysis
 5. Walk Step Drivers
 6. Overall Assessment
-7. Top Drivers
+7. Appendix: Economic Indicators
 
 Korean / English Markdown 분석 보고서를 생성한다.
 """
@@ -26,6 +26,173 @@ from ._common import (
     _is_english,
     _trend_word,
 )
+from utils.charts import compute_step_impacts
+
+# ════════════════════════════════════════════════════════════════
+# Walk Step 설명
+# ════════════════════════════════════════════════════════════════
+# step: (한글 짧은 이름, 영문 짧은 이름, 한글 설명, 영문 설명)
+_STEP_INFO: dict[str, tuple[str, str, str, str]] = {
+    "NET_TVOG": (
+        "TVOG", "TVOG",
+        "전분기 TVOG 차감과 당분기 TVOG 재산정을 포함한 TVOG Net 영향",
+        "Net TVOG impact, including the PQ TVOG reversal and CQ TVOG recalculation",
+    ),
+    "NET_ETU": (
+        "Expense True-up", "Expense true-up",
+        "Actual Expense와 Model 가정 차이에 따른 Expense True-up Net 영향",
+        "Net expense true-up impact from the gap between actual expenses and model assumptions",
+    ),
+    "NET_COMM": (
+        "Commission True-up", "Commission true-up",
+        "Actual Commission과 Plan 차이에 따른 Commission True-up Net 영향",
+        "Net commission true-up impact from the gap between actual commission rates and Plan",
+    ),
+    "AU_COMM": (
+        "수수료 가정 변경", "Commission assumption update",
+        "수수료(Commission) 가정 업데이트 영향",
+        "Impact of the commission assumption update",
+    ),
+    "SL_VOL": (
+        "신계약 볼륨", "New-business volume",
+        "신계약 볼륨 변화 영향",
+        "Change in new-business volume",
+    ),
+    "SL_MIX": (
+        "판매 Mix", "Sales Mix",
+        "채널, 상품군 및 Contract Type Mix 변화 영향",
+        "Channel, Product Group and Contract Type Mix changes",
+    ),
+    "SL_DEMO": (
+        "인구통계", "Demographics",
+        "상품 레벨 인구통계(연령, 납입기간, Ticket Size) 및 Mix 차이",
+        "Product-level demographic (age, premium term, ticket size) and Mix differences",
+    ),
+    "SL_NEW": (
+        "신상품", "New products",
+        "신상품 출시 영향",
+        "New-product impact",
+    ),
+    "EC_NMR": (
+        "금리·경제가정", "Rates & economics",
+        "금리 및 경제가정 시나리오 변화",
+        "Interest-rate and economic-assumption scenario changes",
+    ),
+    "EC_FX": (
+        "환율", "FX",
+        "환율 변화",
+        "Foreign exchange movement",
+    ),
+    "MC": (
+        "모델 변경", "Model change",
+        "Model Change 영향",
+        "Model change impact",
+    ),
+    "RP": (
+        "Repricing", "Repricing",
+        "Repricing(상품 가격 조정) 영향",
+        "Repricing impact",
+    ),
+}
+
+# 사전에 없는 step(자동 감지로 새로 생긴 step)은 접두어로 설명을 추정한다.
+_STEP_PREFIX_INFO: dict[str, tuple[str, str]] = {
+    "SL_": ("판매 관련 변화 영향", "Sales-related change"),
+    "EC_": ("경제가정 변화 영향", "Economic-assumption change"),
+    "AU_": ("가정 업데이트 영향", "Assumption update"),
+    "MC": ("Model Change 영향", "Model change"),
+}
+
+# PQ/OTH 쌍은 Net Step 하나로 합쳐서 해석한다.
+_NET_STEP_PAIRS = (
+    ("PQ_ETU", "OTH_ETU", "NET_ETU"),
+    ("PQ_TVOG", "CQ_TVOG", "NET_TVOG"),
+    ("PQ_COMM", "OTH_COMM", "NET_COMM"),
+)
+
+
+def _step_description(step: str, is_english: bool) -> str:
+    """Walk Step 설명. 사전에 없으면 접두어 기준 설명, 그것도 없으면 일반 문구."""
+    info = _STEP_INFO.get(step)
+    if info:
+        return info[3] if is_english else info[2]
+
+    for prefix, (korean, english) in _STEP_PREFIX_INFO.items():
+        if step.startswith(prefix):
+            return english if is_english else korean
+
+    return (
+        "Walk Step impact"
+        if is_english
+        else "Walk Step 영향"
+    )
+
+
+def _step_short_name(step: str, is_english: bool) -> str:
+    """문장 안에서 Step 코드 옆에 붙이는 짧은 이름. 없으면 빈 문자열."""
+    info = _STEP_INFO.get(step)
+    if not info:
+        return ""
+    return info[1] if is_english else info[0]
+
+
+def _net_step_margin_impacts(
+    df_vnb_walk: pd.DataFrame,
+    step_order: list,
+    anp_previous: float,
+    anp_current: float,
+) -> dict[str, float]:
+    """Step별 Margin 영향(%p). PQ/OTH 쌍은 Net Step으로 합친다."""
+    if (
+        df_vnb_walk.empty
+        or not {"STEP", "VNB", "ANP"} <= set(df_vnb_walk.columns)
+    ):
+        return {}
+
+    impacts = {
+        step: float(margin_impact)
+        for step, (_, margin_impact) in compute_step_impacts(
+            df_vnb_walk,
+            step_order,
+            anp_previous,
+            anp_current,
+        ).items()
+        if step not in {"PQ", "CQ"}
+    }
+
+    for first_step, second_step, net_step in _NET_STEP_PAIRS:
+        if first_step in impacts or second_step in impacts:
+            impacts[net_step] = (
+                impacts.pop(first_step, 0.0)
+                + impacts.pop(second_step, 0.0)
+            )
+
+    return impacts
+
+
+def _split_margin_drivers(
+    impacts: dict[str, float],
+    limit: int = 3,
+) -> tuple[list[tuple[str, float]], list[tuple[str, float]]]:
+    """Margin 상승 요인과 하락 요인을 영향 크기 순으로 나눈다 (±0.01%p 미만 제외)."""
+    material = [
+        (step, impact)
+        for step, impact in impacts.items()
+        if abs(impact) >= 0.01
+    ]
+
+    increases = sorted(
+        (item for item in material if item[1] > 0),
+        key=lambda item: item[1],
+        reverse=True,
+    )[:limit]
+
+    decreases = sorted(
+        (item for item in material if item[1] < 0),
+        key=lambda item: item[1],
+    )[:limit]
+
+    return increases, decreases
 
 
 def generate_summary_draft(
@@ -607,6 +774,18 @@ def generate_summary_draft(
         reverse=True,
     )
 
+    # Step별 Margin 영향(%p) — Margin 상승/하락 요인 설명에 쓴다.
+    step_margin_impacts = (
+        _net_step_margin_impacts(
+            df_vnb_walk,
+            step_order,
+            float(comp_table.loc["TOTAL (Company)", ("PREV", "ANP")]),
+            float(comp_table.loc["TOTAL (Company)", ("CURR", "ANP")]),
+        )
+        if has_total
+        else {}
+    )
+
     # ════════════════════════════════════════════════════════════
     # 1. Executive Summary
     # ════════════════════════════════════════════════════════════
@@ -1143,81 +1322,25 @@ def generate_summary_draft(
     )
 
     if has_total:
-        margin_causes: list[str] = []
+        increase_drivers, decrease_drivers = _split_margin_drivers(
+            step_margin_impacts,
+        )
 
-        if (
-            abs(sales_mix_impact) > abs(economic_nmr_impact)
-            and abs(sales_mix_impact) > abs(economic_fx_impact)
-            and product_group_mix
-        ):
-            shifted_product_groups = sorted(
-                product_group_mix,
-                key=lambda row: abs(
-                    row["mix_difference"]
-                ),
-                reverse=True,
-            )[:2]
-
-            shift_description = ", ".join(
-                (
-                    f"{row['name']} "
-                    f"(Margin {_fmt_pct(row['margin_current'])})"
+        def driver_text(drivers: list[tuple[str, float]]) -> str:
+            return " · ".join(
+                f"**{step}** {_fmt_pct(impact, with_sign=True, suffix='%p')}"
+                + (
+                    f" ({_step_short_name(step, is_english)})"
+                    if _step_short_name(step, is_english)
+                    else ""
                 )
-                for row in shifted_product_groups
+                for step, impact in drivers
             )
 
-            margin_causes.append(
-                (
-                    f"Product Group Mix changes, including {shift_description}"
-                    if is_english
-                    else f"{shift_description} 등 상품군 Mix 변화"
-                )
-            )
-
-        if abs(economic_nmr_impact) > 1_000_000:
-            margin_causes.append(
-                (
-                    f"Interest-rate and economic-assumption changes "
-                    f"(EC_NMR {_fmt_amt(economic_nmr_impact, display_currency)})"
-                    if is_english
-                    else
-                    f"금리 및 경제가정 변화 "
-                    f"(EC_NMR {_fmt_amt(economic_nmr_impact, display_currency)})"
-                )
-            )
-
-        if abs(economic_fx_impact) > 1_000_000:
-            margin_causes.append(
-                (
-                    f"Foreign exchange movement "
-                    f"(EC_FX {_fmt_amt(economic_fx_impact, display_currency)})"
-                    if is_english
-                    else
-                    f"환율 변동 "
-                    f"(EC_FX {_fmt_amt(economic_fx_impact, display_currency)})"
-                )
-            )
-
-        if abs(net_commission) > 1_000_000:
-            margin_causes.append(
-                (
-                    f"Commission changes "
-                    f"(NET_COMM {_fmt_amt(net_commission, display_currency)})"
-                    if is_english
-                    else
-                    f"수수료 변화 "
-                    f"(NET_COMM {_fmt_amt(net_commission, display_currency)})"
-                )
-            )
-
-        cause_text = (
-            " / ".join(margin_causes)
-            if margin_causes
-            else (
-                "multiple combined factors"
-                if is_english
-                else "복합 요인"
-            )
+        margin_change_text = _fmt_pct(
+            margin_difference,
+            with_sign=True,
+            suffix="%p",
         )
 
         if is_english:
@@ -1225,15 +1348,32 @@ def generate_summary_draft(
                 f"Margin changed from "
                 f"{_fmt_pct(margin_previous)} to "
                 f"**{_fmt_pct(margin_current)}** "
-                f"({_fmt_pct(margin_difference, with_sign=True, suffix='%p')}). "
-                f"Key drivers were {cause_text}."
+                f"({margin_change_text})."
             )
         else:
             lines.append(
                 f"Margin은 {_fmt_pct(margin_previous)}에서 "
                 f"**{_fmt_pct(margin_current)}**로 변동했습니다 "
-                f"({_fmt_pct(margin_difference, with_sign=True, suffix='%p')}). "
-                f"주요 원인은 {cause_text}입니다."
+                f"({margin_change_text})."
+            )
+
+        if increase_drivers:
+            lines.append(
+                f"- Upward drivers: {driver_text(increase_drivers)}"
+                if is_english
+                else f"- 상승 요인: {driver_text(increase_drivers)}"
+            )
+        if decrease_drivers:
+            lines.append(
+                f"- Downward drivers: {driver_text(decrease_drivers)}"
+                if is_english
+                else f"- 하락 요인: {driver_text(decrease_drivers)}"
+            )
+        if not increase_drivers and not decrease_drivers:
+            lines.append(
+                "- No single Walk Step had a material Margin impact."
+                if is_english
+                else "- Margin에 뚜렷한 영향을 준 단일 Walk Step은 없습니다."
             )
 
         if (
@@ -1397,52 +1537,6 @@ def generate_summary_draft(
         else "### 5) Walk Step 인과"
     )
 
-    if is_english:
-        step_descriptions = {
-            "NET_TVOG": (
-                "Net TVOG impact, including the reversal of previous-quarter "
-                "TVOG and the current-quarter recalculation"
-            ),
-            "NET_ETU": (
-                "Net expense true-up impact from the difference between "
-                "actual expenses and model assumptions"
-            ),
-            "NET_COMM": (
-                "Net commission true-up impact from the difference between "
-                "actual commission rates and Plan"
-            ),
-            "SL_VOL": "Change in new-business volume",
-            "SL_MIX": "Channel, Product Group and Contract Type Mix changes",
-            "SL_DEMO": "Product-level demographic and Mix differences",
-            "EC_NMR": "Economic-assumption and interest-rate scenario changes",
-            "EC_FX": "Foreign exchange movement",
-            "MC": "Model change",
-            "RP": "Repricing impact",
-            "SL_NEW": "New-product impact",
-        }
-    else:
-        step_descriptions = {
-            "NET_TVOG": (
-                "전분기 TVOG 차감과 당분기 TVOG 재산정을 포함한 "
-                "TVOG Net 영향"
-            ),
-            "NET_ETU": (
-                "Actual Expense와 Model 가정 차이에 따른 "
-                "Expense True-up Net 영향"
-            ),
-            "NET_COMM": (
-                "Actual Commission과 Plan 차이에 따른 "
-                "Commission True-up Net 영향"
-            ),
-            "SL_VOL": "신계약 볼륨 변화 영향",
-            "SL_MIX": "채널, 상품군 및 Contract Type Mix 변화 영향",
-            "SL_DEMO": "상품 레벨 인구통계 및 Mix 차이",
-            "EC_NMR": "금리 및 경제가정 시나리오 변화",
-            "EC_FX": "환율 변화",
-            "MC": "Model Change",
-            "RP": "Repricing Impact",
-            "SL_NEW": "신상품 영향",
-        }
 
     lines.append(
         (
@@ -1463,10 +1557,7 @@ def generate_summary_draft(
         if displayed_rank > 5:
             break
 
-        description = step_descriptions.get(
-            step_name,
-            step_name,
-        )
+        description = _step_description(step_name, is_english)
 
         extra_comment = ""
 
@@ -1561,9 +1652,16 @@ def generate_summary_draft(
                     else f" {channel_driver} 등 주요 채널의 볼륨 감소와 연관됩니다."
                 )
 
+        margin_impact = step_margin_impacts.get(step_name)
+        margin_note = (
+            f" (Margin {_fmt_pct(margin_impact, with_sign=True, suffix='%p')})"
+            if margin_impact is not None and abs(margin_impact) >= 0.005
+            else ""
+        )
+
         lines.append(
             f"{displayed_rank}. **{step_name}** "
-            f"{_fmt_amt(step_value, display_currency)}: "
+            f"{_fmt_amt(step_value, display_currency)}{margin_note}: "
             f"{description}.{extra_comment}"
         )
 
@@ -1665,29 +1763,40 @@ def generate_summary_draft(
                 else:
                     lines.append(
                         f"- 채널별 실적 차이가 확인됩니다. "
-                        f"**{best_channel}**이 가장 우호적인 기여를 보였고, "
-                        f"**{weakest_channel}**이 가장 부진했습니다."
+                        f"가장 우호적인 채널은 **{best_channel}**, "
+                        f"가장 부진한 채널은 **{weakest_channel}**입니다."
                     )
 
-        if sorted_impacts:
-            largest_step, largest_value = sorted_impacts[0]
-
-            largest_description = step_descriptions.get(
-                largest_step,
-                largest_step,
+        # 가장 큰 부정적 Walk 영향은 점검 포인트로 따로 짚는다.
+        negative_impacts = [
+            item
+            for item in sorted_impacts
+            if item[1] < -10_000
+        ]
+        if negative_impacts:
+            risk_step, risk_value = min(
+                negative_impacts,
+                key=lambda item: item[1],
+            )
+            risk_description = _step_description(risk_step, is_english)
+            risk_margin = step_margin_impacts.get(risk_step)
+            risk_margin_text = (
+                f", Margin {_fmt_pct(risk_margin, with_sign=True, suffix='%p')}"
+                if risk_margin is not None and abs(risk_margin) >= 0.005
+                else ""
             )
 
             if is_english:
                 lines.append(
-                    f"- The largest Walk impact was **{largest_step}** at "
-                    f"**{_fmt_amt(largest_value, display_currency)}**: "
-                    f"{largest_description}."
+                    f"- The largest negative Walk impact was **{risk_step}** "
+                    f"({_fmt_amt(risk_value, display_currency)}{risk_margin_text}): "
+                    f"{risk_description}."
                 )
             else:
                 lines.append(
-                    f"- 가장 큰 Walk 영향은 **{largest_step}**의 "
-                    f"**{_fmt_amt(largest_value, display_currency)}**입니다: "
-                    f"{largest_description}."
+                    f"- 가장 큰 부정적 Walk 영향: **{risk_step}** "
+                    f"({_fmt_amt(risk_value, display_currency)}{risk_margin_text}) — "
+                    f"{risk_description}."
                 )
 
         recommendations: list[str] = []
@@ -1785,91 +1894,67 @@ def generate_summary_draft(
 
     lines.append("")
 
-    # ════════════════════════════════════════════════════════════
-    # 7. Top Drivers
-    # ════════════════════════════════════════════════════════════
-    lines.append(
-        "### 7) Top 3 Drivers of Margin and VNB Change"
-        if is_english
-        else "### 7) Margin 및 VNB 변동 주요 요인 Top 3"
-    )
-
-    material_causes = [
-        (
-            step_name,
-            step_value,
-        )
-        for step_name, step_value in all_step_impacts.items()
-        if abs(step_value) > 10_000
-    ]
-
-    material_causes.sort(
-        key=lambda item: abs(item[1]),
-        reverse=True,
-    )
-
-    if material_causes:
-        for rank, (
-            step_name,
-            step_value,
-        ) in enumerate(
-            material_causes[:3],
-            1,
-        ):
-            lines.append(
-                f"{rank}. **{step_name}**: "
-                f"{_fmt_amt(step_value, display_currency)}"
-            )
-
-    else:
-        lines.append(
-            "- No material driver was identified."
-            if is_english
-            else "- 유의미한 변동 요인이 확인되지 않았습니다."
-        )
-
-    lines.append("")
-
     # Economic 정보가 별도로 전달된 경우 참고 정보 추가
     if economic_info:
-        fx_change = economic_info.get(
-            "fx_change",
-            None,
-        )
+        economic_lines: list[str] = []
 
-        rate_change = economic_info.get(
-            "rate_change",
-            None,
-        )
+        fx_previous = economic_info.get("fx_previous")
+        fx_current = economic_info.get("fx_current")
+        if fx_previous is not None and fx_current is not None:
+            fx_change = float(fx_current) - float(fx_previous)
+            fx_change_pct = (
+                fx_change / float(fx_previous) * 100
+                if fx_previous
+                else 0.0
+            )
+            fx_label = (
+                "Quarter-end FX (KRW/USD)"
+                if is_english
+                else "기말 환율 (KRW/USD)"
+            )
+            economic_lines.append(
+                f"- {fx_label}: {float(fx_previous):,.1f} → "
+                f"**{float(fx_current):,.1f}** "
+                f"({fx_change:+,.1f}, {fx_change_pct:+.1f}%)"
+            )
 
-        if (
-            fx_change is not None
-            or rate_change is not None
-        ):
+        for currency_code, (rate_previous, rate_current) in (
+            economic_info.get("rate_levels") or {}
+        ).items():
+            change_bps = (rate_current - rate_previous) * 100
+            rate_label = (
+                f"{currency_code} rate scenario (avg. first 10 years)"
+                if is_english
+                else f"{currency_code} 금리 시나리오 (첫 10년 평균)"
+            )
+            economic_lines.append(
+                f"- {rate_label}: {rate_previous:.2f}% → "
+                f"**{rate_current:.2f}%** ({change_bps:+.0f} bps)"
+            )
+
+        if economic_lines:
             lines.append(
                 "### Appendix: Economic Indicators"
                 if is_english
                 else "### 참고: 경제지표"
             )
+            lines.extend(economic_lines)
 
-            if fx_change is not None:
-                lines.append(
-                    (
-                        f"- Change in average FX rate: {float(fx_change):+,.1f} KRW/USD"
-                        if is_english
-                        else
-                        f"- 평균 환율 변동: {float(fx_change):+,.1f} KRW/USD"
-                    )
+            economic_steps = [
+                (step, step_margin_impacts[step])
+                for step in ("EC_NMR", "EC_FX")
+                if step in step_margin_impacts
+            ]
+            if economic_steps:
+                step_text = ", ".join(
+                    f"{step} {_fmt_amt(all_step_impacts.get(step, 0.0), display_currency)} "
+                    f"(Margin {_fmt_pct(impact, with_sign=True, suffix='%p')})"
+                    for step, impact in economic_steps
                 )
-
-            if rate_change is not None:
                 lines.append(
-                    (
-                        f"- Interest-rate change: {float(rate_change):+,.1f} bps"
-                        if is_english
-                        else
-                        f"- 금리 변동: {float(rate_change):+,.1f} bps"
-                    )
+                    f"- Related Walk Steps: {step_text}"
+                    if is_english
+                    else f"- 관련 Walk Step: {step_text}"
                 )
 
             lines.append("")

@@ -25,6 +25,7 @@ import pandas as pd
 import streamlit as st
 
 from tabs._walk import render_walk_section
+from tabs.economic import load_fac
 from utils.auto_analysis import generate_summary_draft
 from utils.charts import (
     compute_step_impacts,
@@ -1000,12 +1001,24 @@ def render(ctx) -> None:
         0,
     ).fillna(0)
 
+    # 금리: FAC 시나리오의 첫 10년(120개월) 평균 금리를 전분기와 비교한다.
+    rate_levels = {}
+    for currency_code, column_name in (
+        ("KRW", "TL_GA_KRW"),
+        ("USD", "TL_GA_USD"),
+    ):
+        current_curve = load_fac(ctx.paths["fac_curr"], column_name)
+        previous_curve = load_fac(ctx.paths["fac_prev"], column_name)
+        if current_curve is not None and previous_curve is not None:
+            rate_levels[currency_code] = (
+                float(previous_curve[:120].mean()),
+                float(current_curve[:120].mean()),
+            )
+
     economic_information = {
-        "rate_change": 0.0,
-        "fx_change": (
-            current_fx_rate
-            - previous_fx_rate
-        ),
+        "fx_previous": previous_fx_rate,
+        "fx_current": current_fx_rate,
+        "rate_levels": rate_levels,
     }
 
     summary_draft = generate_summary_draft(

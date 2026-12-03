@@ -271,10 +271,9 @@ def generate_sales_mix_draft(
                 )
 
                 lines.append(
-                    f"- 가장 큰 Margin 변동 Step은 "
-                    f"**{top_step}**으로, Margin 영향은 "
-                    f"**{top_margin_impact:+.2f}%p**, VNB 영향은 "
-                    f"**{_fmt_amt(top_amount_impact, display_currency)}**입니다."
+                    f"- Margin 변동이 가장 큰 Step: **{top_step}** "
+                    f"(Margin 영향 **{_fmt_pct(top_margin_impact, with_sign=True, suffix='%p')}**, "
+                    f"VNB 영향 **{_fmt_amt(top_amount_impact, display_currency)}**)"
                 )
 
                 lines.append(
@@ -475,7 +474,7 @@ def generate_sales_mix_draft(
                             effect = (
                                 "contributed to Margin improvement"
                                 if is_english
-                                else "Margin 개선에 기여"
+                                else "Margin 개선 요인"
                             )
                         else:
                             effect = (
@@ -495,7 +494,7 @@ def generate_sales_mix_draft(
                                 f"{_fmt_pct(channel_margin)}, which was "
                                 f"{relative_level} the selected Product Group "
                                 f"average of {_fmt_pct(average_margin)}. "
-                                f"The channel Mix showed an {mix_direction} and "
+                                f"The channel Mix saw a {mix_direction} and "
                                 f"**{effect}**."
                             )
                         else:
@@ -503,7 +502,7 @@ def generate_sales_mix_draft(
                                 f"- **{channel_name}** Margin은 "
                                 f"{_fmt_pct(channel_margin)}로, 선택 상품군 평균 "
                                 f"{_fmt_pct(average_margin)} 대비 {relative_level} 수준입니다. "
-                                f"채널 비중이 {mix_direction}하여 **{effect}**했습니다."
+                                f"채널 비중이 {mix_direction}하여 **{effect}**으로 작용했습니다."
                             )
 
             except (
@@ -721,7 +720,7 @@ def generate_sales_mix_draft(
                             effect = (
                                 "contributed to Margin improvement"
                                 if is_english
-                                else "Margin 개선에 기여"
+                                else "Margin 개선 요인"
                             )
                         else:
                             effect = (
@@ -741,7 +740,7 @@ def generate_sales_mix_draft(
                                 f"{_fmt_pct(product_margin)}, which was "
                                 f"{relative_level} the selected Channel average of "
                                 f"{_fmt_pct(average_product_margin)}. "
-                                f"The Product Mix showed an {mix_direction} and "
+                                f"The Product Mix saw a {mix_direction} and "
                                 f"**{effect}**."
                             )
                         else:
@@ -750,7 +749,7 @@ def generate_sales_mix_draft(
                                 f"{_fmt_pct(product_margin)}로, 선택 채널 평균 "
                                 f"{_fmt_pct(average_product_margin)} 대비 "
                                 f"{relative_level} 수준입니다. "
-                                f"상품 비중이 {mix_direction}하여 **{effect}**했습니다."
+                                f"상품 비중이 {mix_direction}하여 **{effect}**으로 작용했습니다."
                             )
 
                 # 현재 비중이 크면서 변동이 크지 않은 상품

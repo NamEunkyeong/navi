@@ -137,6 +137,25 @@ def generate_demo_draft(
                     f"이내로 상품 포트폴리오가 안정적으로 유지되었습니다."
                 )
 
+            # 안정적이어도 가장 많이 움직인 상품은 참고로 보여준다.
+            top_mover = prod_comp.reindex(
+                prod_comp["Diff(%p)"].abs().sort_values(ascending=False).index
+            ).iloc[0]
+            mover_name = top_mover.iloc[0]
+            mover_diff = float(top_mover["Diff(%p)"])
+            if abs(mover_diff) >= 0.005:
+                lines.append(
+                    f"- Largest mover: **{mover_name}** "
+                    f"{_fmt_pct(top_mover['Prev. Mix(%)'])} → "
+                    f"{_fmt_pct(top_mover['Curr. Mix(%)'])} "
+                    f"({_fmt_pct(mover_diff, with_sign=True, suffix='%p')})"
+                    if is_english
+                    else f"- 가장 많이 움직인 상품: **{mover_name}** "
+                    f"{_fmt_pct(top_mover['Prev. Mix(%)'])} → "
+                    f"{_fmt_pct(top_mover['Curr. Mix(%)'])} "
+                    f"({_fmt_pct(mover_diff, with_sign=True, suffix='%p')})"
+                )
+
         else:
             excluded_columns = {
                 "Prev. Mix(%)",
@@ -838,6 +857,15 @@ def generate_demo_draft(
                     product_name is not None
                     and product_name
                     in ts_comp[ticket_product_column].values
+                    # 1% 미만 Ticket Size 변동은 의미 있는 조합으로 보지 않는다.
+                    and abs(
+                        float(
+                            ts_comp.loc[
+                                ts_comp[ticket_product_column] == product_name,
+                                "Growth(%)",
+                            ].iloc[0]
+                        )
+                    ) >= 1.0
                 ):
                     ticket_row = ts_comp[
                         ts_comp[ticket_product_column]

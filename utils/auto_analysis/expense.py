@@ -59,10 +59,9 @@ def generate_expense_draft(
         if pd.isna(value):
             return "-"
 
-        return (
-            f"{currency_symbol}"
-            f"{float(value):,.1f}M"
-        )
+        amount = round(float(value), 1)
+        sign = "-" if amount < 0 else ""
+        return f"{sign}{currency_symbol}{abs(amount):,.1f}M"
 
     def format_ratio(
         value: float,
@@ -373,6 +372,40 @@ def generate_expense_draft(
                 "- 해당 항목의 단위 비용, 물량 및 비용 인식 시점 "
                 "가정을 추가 점검할 필요가 있습니다."
             )
+
+        # 금액이 아니라 비율(Actual / Model) 기준으로 가정과 가장 많이 벗어난 항목
+        if "Actual / Model" in detail_dataframe.columns:
+            ratios = pd.to_numeric(
+                detail_dataframe["Actual / Model"],
+                errors="coerce",
+            ).dropna()
+            ratio_outliers = ratios[(ratios - 1).abs() >= 0.05]
+            ratio_outliers = ratio_outliers.reindex(
+                (ratio_outliers - 1).abs().sort_values(ascending=False).index
+            )
+            if not ratio_outliers.empty:
+                outlier_text = ", ".join(
+                    f"**{name}** ×{value:.3f} ({(value - 1) * 100:+.1f}%)"
+                    for name, value in ratio_outliers.head(3).items()
+                )
+                lines.append(
+                    f"- By ratio, the categories deviating most from the model "
+                    f"(±5% or more) were {outlier_text}. Even if the amounts are "
+                    f"small, persistent gaps suggest the unit-cost assumption "
+                    f"should be revisited."
+                    if is_english
+                    else f"- 비율 기준으로는 {outlier_text} 항목이 Model 가정 대비 "
+                    f"±5% 이상 벗어났습니다. 금액이 작더라도 편차가 지속되면 "
+                    f"단위 비용 가정 재검토가 필요합니다."
+                )
+
+        lines.append(
+            "- Actual vs Model gaps feed into the Expense True-up (NET_ETU) step "
+            "of the VNB Walk; compare with the NET_ETU amount on the Summary tab."
+            if is_english
+            else "- Actual과 Model 차이는 VNB Walk의 Expense True-up(NET_ETU) Step에 "
+            "반영되므로, Summary 탭의 NET_ETU 금액과 함께 확인하는 것이 좋습니다."
+        )
 
         lines.append("")
 

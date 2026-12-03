@@ -46,6 +46,36 @@ from utils.util import (
 )
 
 
+def _mix_comparison(
+    previous: pd.DataFrame,
+    current: pd.DataFrame,
+    column: str,
+) -> pd.DataFrame:
+    """전분기/당분기 Mix(%)를 비교해 변동 절대값 큰 순으로 반환한다."""
+    previous_mix = get_dim_mix(previous, column).rename(
+        columns={"Mix(%)": "Prev. Mix(%)"}
+    )
+    current_mix = get_dim_mix(current, column).rename(
+        columns={"Mix(%)": "Curr. Mix(%)"}
+    )
+
+    comparison = pd.merge(
+        previous_mix[[column, "Prev. Mix(%)"]],
+        current_mix[[column, "Curr. Mix(%)"]],
+        on=column,
+        how="outer",
+    ).fillna(0).infer_objects(copy=False)
+
+    comparison["Diff(%p)"] = (
+        comparison["Curr. Mix(%)"]
+        - comparison["Prev. Mix(%)"]
+    )
+
+    return comparison.reindex(
+        comparison["Diff(%p)"].abs().sort_values(ascending=False).index
+    ).reset_index(drop=True)
+
+
 def render(ctx) -> None:
     """Demo 탭을 렌더링한다."""
     # ── 언어 및 HTML Export ───────────────────────────────────
@@ -220,58 +250,19 @@ def render(ctx) -> None:
         )
     )
 
-    product_mix_previous = (
-        get_dim_mix(
-            prev_dm,
-            mix_column,
-        )
-        .rename(
-            columns={
-                "Mix(%)": "Prev. Mix(%)",
-            }
-        )
+    product_comparison_sorted = _mix_comparison(
+        prev_dm,
+        curr_dm,
+        mix_column,
     )
 
-    product_mix_current = (
-        get_dim_mix(
-            curr_dm,
-            mix_column,
-        )
-        .rename(
-            columns={
-                "Mix(%)": "Curr. Mix(%)",
-            }
-        )
+    # 자동 분석은 모델포인트 변형(_A/_B 등)이 아니라 PRODUCT 단위로 본다.
+    # (변형끼리 서로 상쇄되는 Mix 변동이 상위에 잡히는 것을 막기 위함)
+    product_level_comparison = (
+        _mix_comparison(prev_dm, curr_dm, "PRODUCT")
+        if mix_column != "PRODUCT" and "PRODUCT" in prev_dm.columns
+        else product_comparison_sorted
     )
-
-    product_comparison = pd.merge(
-        product_mix_previous[
-            [
-                mix_column,
-                "Prev. Mix(%)",
-            ]
-        ],
-        product_mix_current[
-            [
-                mix_column,
-                "Curr. Mix(%)",
-            ]
-        ],
-        on=mix_column,
-        how="outer",
-    ).fillna(0).infer_objects(copy=False)
-
-    product_comparison["Diff(%p)"] = (
-        product_comparison["Curr. Mix(%)"]
-        - product_comparison["Prev. Mix(%)"]
-    )
-
-    product_comparison_sorted = product_comparison.reindex(
-        product_comparison["Diff(%p)"]
-        .abs()
-        .sort_values(ascending=False)
-        .index
-    ).reset_index(drop=True)
 
     with st.expander(
         t("detailed_product_mix"),
@@ -896,7 +887,7 @@ def render(ctx) -> None:
     demo_draft = generate_demo_draft(
         target_pg_dm,
         target_ch_dm,
-        product_comparison_sorted,
+        product_level_comparison,
         ticket_size_comparison,
         term_comparison,
         age_comparison,
