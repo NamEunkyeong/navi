@@ -5,8 +5,7 @@ utils/io/periods.py — 데이터 폴더에서 분기 목록과 분기별 환율
 NAVI_CURR_FX / NAVI_PREV_FX를 분기마다 직접 고쳐야 했다. 이제는:
 
 - 분기 목록: base_dir/YYYY/MM/outputs/<vnb-walk 파일>이 있는 분기를 자동으로 찾는다.
-  새 분기 폴더를 넣기만 하면 선택지에 나타나고, 가장 최근 분기가 기본값이 된다.
-  (.env의 NAVI_CURRENT_Q를 주면 그 분기를 기본값으로 쓴다.)
+  새 분기 폴더를 넣기만 하면 선택지에 나타나고, 항상 가장 최근 분기가 기본값이 된다.
 - 환율: base_dir/fx-rates.csv(QUARTER,FX 두 컬럼, 예: "2026 Q3,1488")에서
   선택한 분기와 전분기 환율을 찾는다. 파일이나 해당 분기 행이 없으면
   .env의 NAVI_CURR_FX / NAVI_PREV_FX 값을 쓴다.
@@ -45,17 +44,20 @@ def available_quarters(cfg: dict) -> list[tuple[int, str]]:
 
 
 def default_quarter(cfg: dict, options: list[tuple[int, str]]) -> tuple[int, str] | None:
-    """.env의 NAVI_CURRENT_Q가 목록에 있으면 그것, 없으면 가장 최근 분기."""
+    """항상 데이터 폴더에서 찾은 가장 최근 분기를 기본값으로 쓴다.
+
+    예전 .env에 남아 있는 NAVI_CURRENT_Q는 무시한다. (새 분기 폴더를 넣었는데도
+    예전 분기가 계속 기본으로 열리는 문제를 막기 위함.) 다른 분기는 사이드바에서 고르면 된다.
+    """
     raw = cfg.get("target_info", {}).get("current_q", "").strip()
-    if raw:
-        try:
-            y, q = raw.split()
-            pinned = (int(y), q.upper())
-            if pinned in options:
-                return pinned
-            logger.warning("NAVI_CURRENT_Q=%r 분기 데이터가 없어 최신 분기를 사용합니다.", raw)
-        except ValueError:
-            logger.warning("NAVI_CURRENT_Q=%r 형식이 잘못되어 무시합니다 (예: '2026 Q3').", raw)
+    if raw and options:
+        latest = f"{options[-1][0]} {options[-1][1]}"
+        if raw.upper() != latest:
+            logger.info(
+                "NAVI_CURRENT_Q=%r는 더 이상 쓰지 않습니다. 최신 분기 %s를 기본으로 엽니다.",
+                raw,
+                latest,
+            )
     return options[-1] if options else None
 
 
