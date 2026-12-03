@@ -9,7 +9,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .config import prev_quarter, quarter_end_date
-from .vnb import _build_walk_prefix_from_df, get_vnb_cq
+from .vnb import BASE_SCENARIO, _build_walk_prefix_from_df, get_vnb_cq, scenario_column
 
 
 def build_filtered_walk(
@@ -40,6 +40,11 @@ def build_filtered_walk(
 
     _FIXED = {"PQ", "PQ_TVOG", "PQ_ETU", "CQ_TVOG", "CQ"}
     walk_f = df_walk_file.copy()
+    # walk 파일에 여러 시나리오가 있으면 PQ/CQ와 같은 기준 시나리오(MR)만 쓴다.
+    # (시나리오 컬럼이 없으면 전부 기준 시나리오로 본다.)
+    scen_col = scenario_column(walk_f)
+    if scen_col:
+        walk_f = walk_f[walk_f[scen_col].isna() | (walk_f[scen_col] == BASE_SCENARIO)]
     if channel != "Company Total" and "CHANNEL" in walk_f.columns:
         walk_f = walk_f[walk_f["CHANNEL"] == channel]
     if product_group != "Company Total" and "PRODUCT_GROUP1" in walk_f.columns:

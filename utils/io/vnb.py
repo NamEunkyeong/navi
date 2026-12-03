@@ -10,6 +10,17 @@ import pandas as pd
 
 from .config import quarter_end_date
 
+# 대시보드가 보는 기준 시나리오. vnb.parquet과 vnb-walk.parquet 모두 이 값으로 거른다.
+BASE_SCENARIO = "MR"
+
+
+def scenario_column(df: pd.DataFrame) -> str | None:
+    """시나리오 컬럼 이름(SCEN 또는 SCENARIO). 없으면 None."""
+    for column in ("SCEN", "SCENARIO"):
+        if column in df.columns:
+            return column
+    return None
+
 
 def _vnb_slice(
     df: pd.DataFrame,
@@ -23,9 +34,9 @@ def _vnb_slice(
     """
     if df.empty:
         return df
-    scen_col = "SCEN" if "SCEN" in df.columns else "SCENARIO"
+    scen_col = scenario_column(df) or "SCEN"
     mask = (
-        (df[scen_col] == "MR") &
+        (df[scen_col] == BASE_SCENARIO) &
         (df["EXPTU_IDX"] == exptu) &
         (df["TVOG_IDX"]  == tvog)
     )
@@ -76,12 +87,12 @@ def _build_walk_prefix_from_df(
         return pd.DataFrame(columns=["STEP", "VNB", "ANP"])
 
     end_date  = quarter_end_date(py, pq)
-    scen_col  = "SCEN" if "SCEN" in df.columns else "SCENARIO"
+    scen_col  = scenario_column(df) or "SCEN"
     date_mask = df["DATE"].astype(str) == end_date
     ch_mask   = (df["CHANNEL"] == channel) if (channel != "Company Total" and "CHANNEL" in df.columns) else pd.Series(True, index=df.index)
     pg_mask   = (df["PRODUCT_GROUP1"] == product_group) if (product_group != "Company Total" and "PRODUCT_GROUP1" in df.columns) else pd.Series(True, index=df.index)
     prod_mask = (df["PRODUCT"] == product) if (product != "All" and "PRODUCT" in df.columns) else pd.Series(True, index=df.index)
-    base_mask = date_mask & ch_mask & pg_mask & prod_mask & (df[scen_col] == "MR")
+    base_mask = date_mask & ch_mask & pg_mask & prod_mask & (df[scen_col] == BASE_SCENARIO)
 
     def _s(exptu, tvog, col="VNB"):
         mask = base_mask & (df["EXPTU_IDX"] == exptu) & (df["TVOG_IDX"] == tvog)
